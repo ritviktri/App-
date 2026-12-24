@@ -1,0 +1,1018 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SmartDRS Lock - World-Anchored Cricket DRS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Orbitron', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #04070d; color: #f8fafc;
+      overscroll-behavior: none; user-select: none;
+    }
+    .glass {
+      background: rgba(6, 11, 22, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    input[type="range"].drs-slider {
+      -webkit-appearance: none; appearance: none;
+      height: 6px; border-radius: 999px; background: rgba(255,255,255,0.2); outline: none;
+    }
+    input[type="range"].drs-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #00e5ff; border: 2px solid #fff;
+      box-shadow: 0 0 10px rgba(0,229,255,0.8); cursor: pointer;
+    }
+    @keyframes zoneHitFlash {
+      0%, 100% { border-color: #ff2a54; box-shadow: 0 0 0 2px rgba(255,42,84,0.85), inset 0 0 26px rgba(255,42,84,0.35); }
+      50% { border-color: #ffb800; box-shadow: 0 0 0 4px rgba(255,184,0,0.95), inset 0 0 38px rgba(255,184,0,0.45); }
+    }
+    .zone-hit { animation: zoneHitFlash 0.24s ease-in-out 8 !important; border-style: solid !important; }
+    @keyframes verdictPop {
+      0% { transform: scale(0.84); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-verdict { animation: verdictPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .resize-handle {
+      position: absolute; width: 22px; height: 22px;
+      background: #00e5ff; border: 2px solid #04070d; border-radius: 6px;
+      box-shadow: 0 0 8px rgba(0,229,255,0.9); touch-action: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="relative">
+
+  <!-- 1. FULLSCREEN CAMERA VIDEO -->
+  <video id="liveVideo" autoplay playsinline muted class="fixed inset-0 w-full h-full object-cover z-0 bg-black"></video>
+
+  <!-- Hidden processing canvases (motion-diff, optical flow, replay buffer, MediaPipe hand sampling) -->
+  <canvas id="motionCanvas" class="hidden"></canvas>
+  <canvas id="opticalCanvas" class="hidden"></canvas>
+  <canvas id="captureCanvas" class="hidden"></canvas>
+
+  <!-- 2. WORLD-ANCHORED WICKET ZONE OVERLAY -->
+  <div id="zoneOverlay" class="fixed inset-0 z-10 pointer-events-none" style="touch-action: none;">
+    <div id="drawDraft" class="hidden absolute border-2 border-dashed border-cyan-400 bg-cyan-400/10 rounded-md"></div>
+
+    <div id="wicketZoneBox" style="left: 34%; top: 28%; width: 32%; height: 36%;"
+         class="hidden absolute rounded-lg border-2 border-dashed border-cyan-400 bg-transparent will-change-transform">
+      <div id="zoneLabel" class="absolute -top-6 left-0 px-2 py-0.5 rounded bg-black/80 border border-cyan-400/60 text-[9px] font-display font-bold text-cyan-300 whitespace-nowrap tracking-wider">
+        ZONE • UNLOCKED
+      </div>
+      <div id="hitBadge" class="hidden absolute -bottom-7 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-display font-black tracking-wider shadow-lg whitespace-nowrap">
+        HIT! CHECK REVIEW
+      </div>
+      <div data-handle="nw" class="resize-handle hidden -top-2.5 -left-2.5 cursor-nwse-resize"></div>
+      <div data-handle="ne" class="resize-handle hidden -top-2.5 -right-2.5 cursor-nesw-resize"></div>
+      <div data-handle="sw" class="resize-handle hidden -bottom-2.5 -left-2.5 cursor-nesw-resize"></div>
+      <div data-handle="se" class="resize-handle hidden -bottom-2.5 -right-2.5 cursor-nwse-resize"></div>
+    </div>
+
+    <!-- Out-of-frame directional re-anchor indicator -->
+    <div id="anchorGuide" class="hidden fixed top-1/2 -translate-y-1/2 z-20 glass px-3 py-2 rounded-2xl border border-amber-400/70 text-amber-200 text-xs font-display font-black tracking-wider shadow-2xl flex items-center gap-2">
+      <span id="anchorArrow">⬅</span>
+      <span id="anchorText">TURN BACK TO WICKET</span>
+    </div>
+  </div>
+
+  <!-- 3. START SCREEN -->
+  <div id="startScreen" class="fixed inset-0 z-50 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
+    <div class="w-16 h-16 rounded-2xl border-2 border-dashed border-cyan-400 bg-cyan-500/10 flex items-center justify-center mb-4">
+      <div class="w-8 h-10 border-2 border-emerald-400 rounded-sm"></div>
+    </div>
+    <h1 class="font-display font-black text-2xl sm:text-3xl tracking-wider text-white">
+      SMART<span class="text-cyan-400">DRS</span> <span class="text-emerald-400">LOCK</span>
+    </h1>
+    <p class="text-xs sm:text-sm text-slate-300 max-w-sm mt-2 leading-relaxed">
+      Draw your own <span class="text-white font-semibold">Wicket Zone</span>, lock it with <span class="text-emerald-400 font-semibold">Gyro + Optical Anchor</span>, trigger DRS with a <span class="text-cyan-300 font-semibold">'T' hand sign</span> or button, and inspect slow-mo replays.
+    </p>
+    <p id="startError" class="hidden mt-3 text-xs text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-xl px-4 py-2 max-w-sm"></p>
+    <button id="startCameraBtn" class="mt-6 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-display font-black text-sm tracking-wider shadow-xl shadow-cyan-500/25 active:scale-95 transition">
+      📷 START CAMERA
+    </button>
+    <p class="text-[10px] text-slate-400 mt-4 max-w-xs">
+      Open over HTTPS or localhost in Chrome/Safari for full camera, gyroscope, and microphone access.
+    </p>
+  </div>
+
+  <!-- 4. TOP HUD -->
+  <header class="fixed top-0 left-0 right-0 z-30 p-2 sm:p-3 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="glass pointer-events-auto px-2.5 py-1.5 rounded-xl flex items-center gap-2">
+      <span id="liveDot" class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+      <div class="leading-tight">
+        <div class="font-display font-black text-[11px] tracking-wider text-white">SMART<span class="text-cyan-400">DRS</span></div>
+        <div id="statusMsg" class="text-[9px] text-slate-300 font-semibold max-w-[140px] truncate">READY</div>
+      </div>
+    </div>
+
+    <div class="glass pointer-events-auto px-2.5 py-1.5 rounded-xl flex-1 max-w-[175px]">
+      <div class="flex justify-between text-[8px] font-bold text-slate-300 mb-0.5">
+        <span>MOTION</span>
+        <span id="motionPctText" class="font-mono text-cyan-300">0%</span>
+      </div>
+      <div class="relative w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+        <div id="motionBarFill" class="h-full bg-emerald-400 transition-all duration-75" style="width: 0%;"></div>
+        <div id="thresholdMarker" class="absolute top-0 bottom-0 w-0.5 bg-rose-500" style="left: 25%;"></div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="switchCamBtn" title="Switch Camera" class="glass p-2 rounded-xl text-white active:scale-95">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+      </button>
+      <button id="linkBtn" title="2nd Phone Link" class="glass px-2.5 py-2 rounded-xl text-[10px] font-bold text-cyan-300 flex items-center gap-1 active:scale-95">
+        <span>🔗</span><span class="hidden sm:inline">2nd Phone</span>
+        <span id="linkDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Remote 2nd Phone PiP -->
+  <div id="remotePip" class="hidden fixed top-16 right-2.5 z-30 w-32 sm:w-44 aspect-video rounded-xl overflow-hidden border-2 border-emerald-400 bg-black shadow-2xl">
+    <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+    <div class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[8px] font-bold text-emerald-400">CAM 2 LIVE</div>
+  </div>
+
+  <!-- Gesture 'T' Detection Progress Pill -->
+  <div id="gestureHud" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-30 glass px-3.5 py-1.5 rounded-full border border-emerald-400/60 flex items-center gap-2 text-[10px] font-display font-bold text-emerald-300">
+    <span>🙌 'T' SIGN</span>
+    <div class="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+      <div id="gestureBar" class="h-full bg-emerald-400 w-0 transition-all duration-100"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-40 px-3.5 py-1.5 rounded-full bg-black/85 border border-cyan-400/60 text-[11px] font-bold text-cyan-200 shadow-xl whitespace-nowrap"></div>
+
+  <!-- 5. REAL MIC SNICKO -->
+  <div id="snickoPanel" class="hidden fixed bottom-[136px] sm:bottom-[124px] left-2 right-2 z-20 glass rounded-xl p-2 border border-emerald-400/40 max-w-2xl mx-auto">
+    <div class="flex items-center justify-between text-[9px] font-display font-bold mb-1 px-1">
+      <span class="text-emerald-400 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+        MIC SNICKO (ULTRA-EDGE)
+      </span>
+      <span id="snickoPeakText" class="text-slate-300 font-mono">PEAK: 0%</span>
+    </div>
+    <canvas id="snickoCanvas" class="w-full h-11 rounded-lg bg-black/85 block"></canvas>
+  </div>
+
+  <!-- 6. BOTTOM CONTROLS + MINI SCORECARD -->
+  <footer class="fixed bottom-0 left-0 right-0 z-30 p-2 pb-2.5 flex flex-col gap-1.5 max-w-3xl mx-auto">
+    <div class="glass rounded-2xl p-2 flex flex-col gap-2">
+      <div class="flex items-center gap-2 px-1">
+        <span class="text-[9px] font-bold text-slate-300 whitespace-nowrap">SENSITIVITY</span>
+        <input id="sensSlider" type="range" min="1" max="100" value="25" class="drs-slider flex-1" />
+        <span id="sensVal" class="text-[10px] font-mono font-bold text-cyan-300 w-9 text-right">25%</span>
+      </div>
+
+      <div class="grid grid-cols-5 gap-1">
+        <button id="zoneEditBtn" class="py-2 px-1 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
+          <span class="text-sm leading-none">📐</span>
+          <span id="zoneEditLabel" class="text-[9px] font-bold leading-tight text-center">Set Zone</span>
+        </button>
+
+        <button id="anchorLockBtn" class="py-2 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
+          <span class="text-sm leading-none">🧭</span>
+          <span id="anchorLockLabel" class="text-[9px] font-bold leading-tight text-center">Anchor Lock</span>
+        </button>
+
+        <button id="gestureToggleBtn" class="py-2 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
+          <span class="text-sm leading-none">🙌</span>
+          <span id="gestureBtnLabel" class="text-[9px] font-bold leading-tight text-center">'T' Auto</span>
+        </button>
+
+        <button id="snickoToggleBtn" class="py-2 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
+          <span class="text-sm leading-none">🎙️</span>
+          <span id="snickoBtnLabel" class="text-[9px] font-bold leading-tight text-center">Snicko</span>
+        </button>
+
+        <button id="drsReviewBtn" class="py-2 px-1 rounded-xl bg-gradient-to-br from-rose-600 to-amber-500 text-white flex flex-col items-center justify-center gap-0.5 shadow-lg active:scale-95 transition">
+          <span class="text-sm leading-none">📺</span>
+          <span class="text-[9px] font-display font-black leading-tight text-center">DRS</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="glass rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="scoreText" class="font-display font-black text-sm sm:text-base text-white">0/0</span>
+        <span id="oversText" class="text-[10px] font-mono text-slate-400">(0.0)</span>
+        <button id="openReplayBtn" class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold text-emerald-300 active:scale-95">⏪ Replay</button>
+      </div>
+      <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <button data-score="0" class="sc-btn px-2 py-1 rounded-md bg-slate-800 text-[11px] font-bold text-slate-200 active:scale-95">0</button>
+        <button data-score="1" class="sc-btn px-2 py-1 rounded-md bg-slate-800 text-[11px] font-bold text-cyan-300 active:scale-95">1</button>
+        <button data-score="2" class="sc-btn px-2 py-1 rounded-md bg-slate-800 text-[11px] font-bold text-cyan-300 active:scale-95">2</button>
+        <button data-score="4" class="sc-btn px-2 py-1 rounded-md bg-emerald-600/30 border border-emerald-500/40 text-[11px] font-bold text-emerald-300 active:scale-95">4</button>
+        <button data-score="6" class="sc-btn px-2 py-1 rounded-md bg-amber-500/25 border border-amber-400/50 text-[11px] font-bold text-amber-300 active:scale-95">6</button>
+        <button data-score="W" class="sc-btn px-2 py-1 rounded-md bg-rose-600 text-[11px] font-extrabold text-white active:scale-95">W</button>
+        <button data-score="EX" class="sc-btn px-1.5 py-1 rounded-md bg-rose-950 border border-rose-500/40 text-[9px] font-bold text-rose-300 active:scale-95">WD/NB</button>
+        <button id="undoScoreBtn" class="px-1.5 py-1 rounded-md bg-slate-700 text-[9px] font-bold text-slate-200 active:scale-95">Undo</button>
+        <button id="resetScoreBtn" class="px-1.5 py-1 rounded-md bg-slate-900 border border-slate-700 text-[9px] font-bold text-slate-400 active:scale-95">Reset</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 7. SLOW-MO REPLAY MODAL -->
+  <div id="replayModal" class="hidden fixed inset-0 z-50 bg-slate-950 flex flex-col p-2.5 sm:p-4">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <div>
+        <div id="replayTitle" class="font-display font-black text-sm text-white tracking-wider">SLOW-MO REPLAY</div>
+        <div id="replaySub" class="text-[10px] font-mono text-cyan-300">0 frames captured</div>
+      </div>
+      <button id="closeReplayBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white active:scale-95">✕ Close</button>
+    </div>
+
+    <div class="relative flex-1 rounded-2xl overflow-hidden bg-black border border-slate-800 flex items-center justify-center">
+      <img id="replayImg" alt="Replay frame" class="w-full h-full object-contain transition-transform duration-150 origin-center" />
+      <div id="replayEmpty" class="hidden text-xs text-slate-400 text-center px-6">
+        No frames captured yet. Start the camera and bowl or wave inside your Wicket Zone!
+      </div>
+      <div id="replayFrameBadge" class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/80 border border-cyan-400/40 text-[10px] font-mono text-cyan-300">0 / 0</div>
+      <div id="replayAudioBadge" class="hidden absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-rose-600/90 text-[10px] font-mono font-bold text-white">MIC PEAK: 0%</div>
+    </div>
+
+    <div class="glass rounded-2xl p-3 mt-2.5 flex flex-col gap-2.5">
+      <input id="replaySlider" type="range" min="0" max="0" value="0" class="drs-slider w-full" />
+      <div class="grid grid-cols-5 gap-1.5">
+        <button id="prevFrameBtn" class="py-2 rounded-xl bg-slate-800 text-white text-xs font-bold active:scale-95">-1F</button>
+        <button id="playReplayBtn" class="col-span-2 py-2 rounded-xl bg-cyan-400 text-slate-950 text-xs font-extrabold active:scale-95">▶ Play</button>
+        <button id="nextFrameBtn" class="py-2 rounded-xl bg-slate-800 text-white text-xs font-bold active:scale-95">+1F</button>
+        <button id="zoomBtn" class="py-2 rounded-xl bg-slate-800 text-cyan-300 text-[11px] font-bold active:scale-95">1x</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button data-spd="260" class="spd-btn py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-[11px] font-bold">0.25x</button>
+        <button data-spd="130" class="spd-btn py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold">0.5x</button>
+        <button data-spd="65" class="spd-btn py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold">1x</button>
+      </div>
+      <div class="pt-2 border-t border-slate-700/80 grid grid-cols-3 gap-1.5">
+        <button data-verdict="OUT" class="verdict-btn py-2.5 rounded-xl bg-rose-600 text-white font-display font-black text-xs tracking-wider active:scale-95">OUT</button>
+        <button data-verdict="NOT OUT" class="verdict-btn py-2.5 rounded-xl bg-emerald-600 text-white font-display font-black text-xs tracking-wider active:scale-95">NOT OUT</button>
+        <button data-verdict="UMPIRE'S CALL" class="verdict-btn py-2.5 rounded-xl bg-amber-500 text-slate-950 font-display font-black text-[10px] tracking-wider active:scale-95">UMPIRE'S CALL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. VERDICT OVERLAY -->
+  <div id="verdictOverlay" class="hidden fixed inset-0 z-[60] flex flex-col items-center justify-center p-6 text-center cursor-pointer">
+    <div id="verdictCard" class="animate-verdict w-full max-w-md rounded-3xl border-4 border-white py-10 px-6 shadow-2xl">
+      <div class="text-xs font-bold tracking-[0.3em] text-white/90 mb-2">THIRD UMPIRE DECISION</div>
+      <div id="verdictText" class="font-display font-black text-4xl sm:text-5xl tracking-widest text-white">OUT</div>
+      <div class="text-[11px] text-white/80 mt-4 font-semibold">Tap anywhere to dismiss</div>
+    </div>
+  </div>
+
+  <!-- 9. 2ND PHONE LINK MODAL -->
+  <div id="linkModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass w-full max-w-sm rounded-3xl p-5 border border-cyan-400/40 relative">
+      <button id="closeLinkBtn" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+      <h2 class="font-display font-black text-base text-white text-center">2nd Phone Link</h2>
+      <p class="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 mt-2 text-center leading-relaxed">
+        Uses PeerJS WebRTC over HTTPS/Internet. If blocked, use single-phone Replay &amp; DRS.
+      </p>
+      <div class="mt-4 text-center">
+        <div class="text-[10px] font-bold text-slate-400 uppercase">Your 4-Digit Room Code</div>
+        <div id="roomCodeText" class="font-display font-black text-2xl tracking-[0.25em] text-emerald-400 bg-black/50 py-2 rounded-xl border border-emerald-500/30 mt-1">----</div>
+        <button id="copyLinkBtn" class="mt-2 px-4 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-cyan-300 active:scale-95">📋 Copy Join Link</button>
+      </div>
+      <div class="mt-4 pt-4 border-t border-slate-700/80">
+        <div class="text-[10px] font-bold text-slate-300 uppercase mb-1.5">Join Another Phone</div>
+        <div class="flex gap-2">
+          <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="4" placeholder="1234"
+                 class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-display tracking-widest text-center outline-none focus:border-cyan-400" />
+          <button id="connectPeerBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold active:scale-95">Connect</button>
+        </div>
+        <div id="peerStatus" class="text-[10px] text-slate-400 mt-2 text-center font-semibold">Initializing link...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ---------- STATE ----------
+      let stream = null;
+      let facingMode = 'environment';
+      let isEditingZone = false;
+      let sensitivity = 25;
+      let lastHitTime = 0;
+
+      // User-defined base zone (normalized 0..1) + live world-anchor offset
+      let zone = { x: 0.34, y: 0.28, w: 0.32, h: 0.36 };
+      let anchorLocked = false;
+      let anchorOffset = { x: 0, y: 0 }; // px shift from gyro + optical flow
+      let baseGyro = null;
+      let gyroAvailable = false;
+
+      // Canvases
+      const motionCanvas = document.getElementById('motionCanvas');
+      const motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
+      const opticalCanvas = document.getElementById('opticalCanvas');
+      const opticalCtx = opticalCanvas.getContext('2d', { willReadFrequently: true });
+      const captureCanvas = document.getElementById('captureCanvas');
+      const captureCtx = captureCanvas.getContext('2d');
+
+      let prevMotionFrame = null;
+      let prevOpticalStrip = null;
+      let frameBuffer = [];
+      let lastCapturedAt = 0;
+      const MAX_FRAMES = 48;
+
+      // Replay
+      let replayFrames = [];
+      let replayIdx = 0;
+      let replayTimer = null;
+      let replaySpeedMs = 260;
+      let replayZoom = 1;
+      let lastHitAudioPeak = 0;
+
+      // Audio / Snicko
+      let audioCtx = null;
+      let analyser = null;
+      let micStream = null;
+      let snickoOn = false;
+      let snickoPeak = 0;
+      let snickoRaf = null;
+
+      // MediaPipe Hands 'T' gesture state
+      let gestureAutoOn = false;
+      let handLandmarker = null;
+      let handLoading = false;
+      let gestureHoldMs = 0;
+      let lastGestureTs = 0;
+      let lastDrsTriggerAt = 0;
+
+      // Scorecard
+      let scoreState = { runs: 0, wickets: 0, balls: 0, history: [] };
+      try {
+        const saved = localStorage.getItem('smartdrs_lock_score');
+        if (saved) scoreState = JSON.parse(saved);
+      } catch (_) {}
+
+      const $ = (id) => document.getElementById(id);
+      const liveVideo = $('liveVideo');
+      const zoneOverlay = $('zoneOverlay');
+      const drawDraft = $('drawDraft');
+      const wicketZoneBox = $('wicketZoneBox');
+      const zoneLabel = $('zoneLabel');
+      const hitBadge = $('hitBadge');
+      const statusMsg = $('statusMsg');
+
+      function showToast(msg, ms = 2000) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(t._tid);
+        t._tid = setTimeout(() => t.classList.add('hidden'), ms);
+      }
+
+      // ---------- 1. AUDIO SYNTH ----------
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+
+      function playHitSound() {
+        try {
+          ensureAudioCtx();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
+          gain.gain.setValueAtTime(0.6, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.19);
+        } catch (_) {}
+      }
+
+      function playVerdictChime(type) {
+        try {
+          ensureAudioCtx();
+          if (!audioCtx) return;
+          const freqs = type === 'OUT' ? [440, 330, 220] : type === 'NOT OUT' ? [523, 659, 784] : [440, 494];
+          freqs.forEach((f, i) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            const t = audioCtx.currentTime + i * 0.1;
+            osc.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.22, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(t); osc.stop(t + 0.36);
+          });
+        } catch (_) {}
+      }
+
+      // ---------- 2. CAMERA SETUP ----------
+      async function startCamera(mode = 'environment') {
+        $('startError').classList.add('hidden');
+        if (stream) {
+          stream.getTracks().forEach(t => t.stop());
+          stream = null;
+        }
+        const attempts = [
+          { video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true },
+          { video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+          { video: true, audio: false }
+        ];
+        for (const c of attempts) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia(c);
+            liveVideo.srcObject = stream;
+            await liveVideo.play();
+            $('startScreen').classList.add('hidden');
+            wicketZoneBox.classList.remove('hidden');
+            applyZoneTransform();
+            statusMsg.textContent = mode === 'environment' ? 'BACK CAM LIVE' : 'FRONT CAM LIVE';
+            prevMotionFrame = null;
+            prevOpticalStrip = null;
+            if (c.audio && stream.getAudioTracks().length > 0 && !micStream) micStream = stream;
+            requestAnimationFrame(loop);
+            return;
+          } catch (_) {}
+        }
+        $('startError').textContent = 'Camera permission denied or unavailable. Open this file in Chrome/Safari over HTTPS or localhost.';
+        $('startError').classList.remove('hidden');
+      }
+
+      $('startCameraBtn').addEventListener('click', () => { ensureAudioCtx(); startCamera(facingMode); });
+      $('switchCamBtn').addEventListener('click', () => {
+        facingMode = facingMode === 'environment' ? 'user' : 'environment';
+        startCamera(facingMode);
+      });
+
+      // ---------- 3. GYROSCOPE + OPTICAL ANCHOR LOCK ----------
+      function angleDiffDeg(a, b) {
+        let d = ((a - b + 540) % 360) - 180;
+        return d;
+      }
+
+      function handleOrientation(e) {
+        if (!anchorLocked || e.alpha === null || e.beta === null) return;
+        gyroAvailable = true;
+        if (!baseGyro) {
+          baseGyro = { alpha: e.alpha, beta: e.beta };
+          return;
+        }
+        const dYaw = angleDiffDeg(e.alpha, baseGyro.alpha);
+        const dPitch = e.beta - baseGyro.beta;
+        // Map degrees to viewport pixel compensation (tuned for handheld pan/tilt)
+        const pxPerDeg = Math.max(8, window.innerWidth / 45);
+        const targetX = -dYaw * pxPerDeg;
+        const targetY = -dPitch * pxPerDeg;
+        // Smooth blend with optical flow
+        anchorOffset.x = anchorOffset.x * 0.65 + targetX * 0.35;
+        anchorOffset.y = anchorOffset.y * 0.65 + targetY * 0.35;
+        applyZoneTransform();
+      }
+
+      async function toggleAnchorLock() {
+        if (!anchorLocked) {
+          // iOS 13+ requires explicit permission prompt
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            try {
+              const res = await DeviceOrientationEvent.requestPermission();
+              if (res !== 'granted') showToast('Gyro denied — using optical flow only');
+            } catch (_) {}
+          }
+          window.addEventListener('deviceorientation', handleOrientation);
+          anchorLocked = true;
+          baseGyro = null;
+          anchorOffset = { x: 0, y: 0 };
+          prevOpticalStrip = null;
+          $('anchorLockLabel').textContent = 'Anchored';
+          $('anchorLockBtn').className = 'py-2 px-1 rounded-xl bg-emerald-500 text-slate-950 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition';
+          zoneLabel.textContent = 'ZONE • WORLD ANCHORED';
+          showToast('Anchor Locked! Pan/tilt to test drift compensation');
+        } else {
+          anchorLocked = false;
+          baseGyro = null;
+          anchorOffset = { x: 0, y: 0 };
+          prevOpticalStrip = null;
+          $('anchorGuide').classList.add('hidden');
+          $('anchorLockLabel').textContent = 'Anchor Lock';
+          $('anchorLockBtn').className = 'py-2 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition';
+          zoneLabel.textContent = 'ZONE • LOCKED';
+          applyZoneTransform();
+          showToast('Anchor Lock off');
+        }
+      }
+
+      $('anchorLockBtn').addEventListener('click', toggleAnchorLock);
+
+      function applyZoneTransform() {
+        const vw = window.innerWidth, vh = window.innerHeight;
+        wicketZoneBox.style.left = `${zone.x * 100}%`;
+        wicketZoneBox.style.top = `${zone.y * 100}%`;
+        wicketZoneBox.style.width = `${zone.w * 100}%`;
+        wicketZoneBox.style.height = `${zone.h * 100}%`;
+        wicketZoneBox.style.transform = `translate3d(${anchorOffset.x}px, ${anchorOffset.y}px, 0)`;
+
+        // Out-of-frame directional re-anchor hint
+        const boxLeft = zone.x * vw + anchorOffset.x;
+        const boxRight = boxLeft + zone.w * vw;
+        const guide = $('anchorGuide');
+        if (anchorLocked && (boxRight < 20 || boxLeft > vw - 20)) {
+          guide.classList.remove('hidden');
+          if (boxRight < 20) {
+            guide.style.right = '10px'; guide.style.left = 'auto';
+            $('anchorArrow').textContent = '➡';
+            $('anchorText').textContent = 'PAN RIGHT TO WICKET';
+          } else {
+            guide.style.left = '10px'; guide.style.right = 'auto';
+            $('anchorArrow').textContent = '⬅';
+            $('anchorText').textContent = 'PAN LEFT TO WICKET';
+          }
+        } else {
+          guide.classList.add('hidden');
+        }
+      }
+
+      // Lightweight 1D block-matching optical displacement fallback when gyro isn't firing
+      function updateOpticalAnchor() {
+        if (!anchorLocked || gyroAvailable || liveVideo.videoWidth === 0) return;
+        const w = 80, h = 45;
+        opticalCanvas.width = w; opticalCanvas.height = h;
+        opticalCtx.drawImage(liveVideo, 0, 0, w, h);
+        const cur = opticalCtx.getImageData(0, 0, w, h).data;
+        if (prevOpticalStrip) {
+          let bestShift = 0, bestSad = Infinity;
+          for (let shift = -10; shift <= 10; shift++) {
+            let sad = 0;
+            for (let y = 8; y < h - 8; y += 2) {
+              for (let x = 14; x < w - 14; x += 2) {
+                const i1 = (y * w + x) * 4;
+                const i2 = (y * w + (x + shift)) * 4;
+                sad += Math.abs(cur[i1] - prevOpticalStrip[i2]) + Math.abs(cur[i1 + 1] - prevOpticalStrip[i2 + 1]);
+              }
+            }
+            if (sad < bestSad) { bestSad = sad; bestShift = shift; }
+          }
+          if (Math.abs(bestShift) > 0 && bestSad < 220000) {
+            anchorOffset.x -= bestShift * (window.innerWidth / w) * 0.65;
+            applyZoneTransform();
+          }
+        }
+        prevOpticalStrip = new Uint8ClampedArray(cur);
+      }
+
+      // ---------- 4. CUSTOM WICKET ZONE EDITING ----------
+      function setEditMode(editing) {
+        isEditingZone = editing;
+        wicketZoneBox.querySelectorAll('.resize-handle').forEach(h => h.classList.toggle('hidden', !editing));
+        if (editing) {
+          anchorLocked = false; baseGyro = null; anchorOffset = { x: 0, y: 0 };
+          $('anchorGuide').classList.add('hidden');
+          $('anchorLockLabel').textContent = 'Anchor Lock';
+          $('anchorLockBtn').className = 'py-2 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition';
+          applyZoneTransform();
+          zoneOverlay.classList.remove('pointer-events-none');
+          zoneOverlay.classList.add('pointer-events-auto', 'cursor-crosshair');
+          wicketZoneBox.classList.add('border-amber-400', 'bg-cyan-400/10');
+          wicketZoneBox.classList.remove('border-cyan-400', 'bg-transparent');
+          zoneLabel.textContent = 'DRAG TO MOVE / DRAW / RESIZE';
+          $('zoneEditLabel').textContent = 'Lock Zone';
+          statusMsg.textContent = 'EDITING ZONE';
+        } else {
+          zoneOverlay.classList.add('pointer-events-none');
+          zoneOverlay.classList.remove('pointer-events-auto', 'cursor-crosshair');
+          wicketZoneBox.classList.remove('border-amber-400', 'bg-cyan-400/10');
+          wicketZoneBox.classList.add('border-cyan-400', 'bg-transparent');
+          zoneLabel.textContent = 'ZONE • LOCKED';
+          $('zoneEditLabel').textContent = 'Set Zone';
+          statusMsg.textContent = 'ZONE LOCKED & ARMED';
+          prevMotionFrame = null;
+        }
+      }
+
+      $('zoneEditBtn').addEventListener('click', () => setEditMode(!isEditingZone));
+
+      let dragMode = null, startPt = { x: 0, y: 0 }, startZone = null;
+      const getXY = (e) => ({ x: (e.touches ? e.touches[0] : e).clientX, y: (e.touches ? e.touches[0] : e).clientY });
+
+      function onDown(e) {
+        if (!isEditingZone) return;
+        e.preventDefault();
+        const pt = getXY(e);
+        startPt = pt; startZone = { ...zone };
+        const h = e.target.dataset?.handle;
+        if (h) dragMode = h;
+        else if (e.target === wicketZoneBox || wicketZoneBox.contains(e.target)) dragMode = 'move';
+        else {
+          dragMode = 'draw';
+          drawDraft.style.left = `${pt.x}px`; drawDraft.style.top = `${pt.y}px`;
+          drawDraft.style.width = '0px'; drawDraft.style.height = '0px';
+          drawDraft.classList.remove('hidden');
+        }
+      }
+
+      function onMove(e) {
+        if (!isEditingZone || !dragMode) return;
+        if (e.cancelable) e.preventDefault();
+        const pt = getXY(e);
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const dx = (pt.x - startPt.x) / vw, dy = (pt.y - startPt.y) / vh;
+        if (dragMode === 'draw') {
+          drawDraft.style.left = `${Math.min(startPt.x, pt.x)}px`;
+          drawDraft.style.top = `${Math.min(startPt.y, pt.y)}px`;
+          drawDraft.style.width = `${Math.abs(pt.x - startPt.x)}px`;
+          drawDraft.style.height = `${Math.abs(pt.y - startPt.y)}px`;
+        } else if (dragMode === 'move') {
+          zone.x = Math.max(0, Math.min(1 - startZone.w, startZone.x + dx));
+          zone.y = Math.max(0, Math.min(1 - startZone.h, startZone.y + dy));
+          applyZoneTransform();
+        } else {
+          let { x, y, w, h } = startZone;
+          if (dragMode.includes('e')) w = Math.max(0.08, Math.min(1 - x, w + dx));
+          if (dragMode.includes('s')) h = Math.max(0.08, Math.min(1 - y, h + dy));
+          if (dragMode.includes('w')) { const nx = Math.max(0, Math.min(x + w - 0.08, x + dx)); w += x - nx; x = nx; }
+          if (dragMode.includes('n')) { const ny = Math.max(0, Math.min(y + h - 0.08, y + dy)); h += y - ny; y = ny; }
+          zone = { x, y, w, h };
+          applyZoneTransform();
+        }
+      }
+
+      function onUp() {
+        if (!isEditingZone || !dragMode) return;
+        if (dragMode === 'draw') {
+          const r = drawDraft.getBoundingClientRect();
+          drawDraft.classList.add('hidden');
+          if (r.width > 30 && r.height > 30) {
+            zone = { x: r.left / window.innerWidth, y: r.top / window.innerHeight, w: r.width / window.innerWidth, h: r.height / window.innerHeight };
+            applyZoneTransform();
+          }
+        }
+        dragMode = null;
+      }
+
+      zoneOverlay.addEventListener('mousedown', onDown);
+      zoneOverlay.addEventListener('touchstart', onDown, { passive: false });
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('mouseup', onUp);
+      window.addEventListener('touchend', onUp);
+
+      // ---------- 5. MEDIAPIPE HANDS 'T' SIGN DRS (WITH SAFE FALLBACK) ----------
+      async function initHandLandmarker() {
+        if (handLandmarker || handLoading) return;
+        handLoading = true;
+        showToast("Loading MediaPipe 'T' hand detector...");
+        try {
+          const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+          const fileset = await vision.FilesetResolver.forVisionTasks(
+            'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+          );
+          handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+              delegate: 'GPU'
+            },
+            runningMode: 'VIDEO',
+            numHands: 2
+          });
+          showToast("'T' Hand Sign DRS ready!");
+        } catch (_) {
+          showToast("Hand AI unavailable offline — use DRS button");
+        } finally {
+          handLoading = false;
+        }
+      }
+
+      function detectTHandSign(landmarksList) {
+        if (!landmarksList || landmarksList.length < 2) return false;
+        // Check if one hand is roughly horizontal (crossbar) and the other is vertical/above (stem)
+        const boxes = landmarksList.map(lm => {
+          const xs = lm.map(p => p.x), ys = lm.map(p => p.y);
+          const minX = Math.min(...xs), maxX = Math.max(...xs);
+          const minY = Math.min(...ys), maxY = Math.max(...ys);
+          return { w: maxX - minX, h: maxY - minY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+        });
+        const [a, b] = boxes;
+        const aHoriz = a.w > a.h * 1.25, bVert = b.h > b.w * 1.15;
+        const bHoriz = b.w > b.h * 1.25, aVert = a.h > a.w * 1.15;
+        if ((aHoriz && bVert) || (bHoriz && aVert)) {
+          const dist = Math.hypot(a.cx - b.cx, a.cy - b.cy);
+          return dist < 0.42;
+        }
+        return false;
+      }
+
+      $('gestureToggleBtn').addEventListener('click', async () => {
+        gestureAutoOn = !gestureAutoOn;
+        gestureHoldMs = 0;
+        if (gestureAutoOn) {
+          $('gestureBtnLabel').textContent = "'T' ON";
+          $('gestureToggleBtn').className = 'py-2 px-1 rounded-xl bg-emerald-500 text-slate-950 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition';
+          $('gestureHud').classList.remove('hidden');
+          await initHandLandmarker();
+        } else {
+          $('gestureBtnLabel').textContent = "'T' Auto";
+          $('gestureToggleBtn').className = 'py-2 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition';
+          $('gestureHud').classList.add('hidden');
+          $('gestureBar').style.width = '0%';
+        }
+      });
+
+      // ---------- 6. MOTION-DIFF HIT & REPLAY LOOP ----------
+      $('sensSlider').addEventListener('input', (e) => {
+        sensitivity = parseInt(e.target.value, 10);
+        $('sensVal').textContent = `${sensitivity}%`;
+        $('thresholdMarker').style.left = `${sensitivity}%`;
+      });
+
+      function triggerHit(pct) {
+        const now = Date.now();
+        if (now - lastHitTime < 1800) return;
+        lastHitTime = now;
+        lastHitAudioPeak = snickoPeak;
+        playHitSound();
+        if (navigator.vibrate) navigator.vibrate([120, 60, 180]);
+        wicketZoneBox.classList.add('zone-hit');
+        hitBadge.classList.remove('hidden');
+        statusMsg.textContent = `HIT! (${pct}%)`;
+        replayFrames = [...frameBuffer];
+        showToast('HIT! Replay saved — tap Replay or DRS');
+        setTimeout(() => {
+          wicketZoneBox.classList.remove('zone-hit');
+          hitBadge.classList.add('hidden');
+          if (!isEditingZone) statusMsg.textContent = anchorLocked ? 'WORLD ANCHORED' : 'ZONE LOCKED & ARMED';
+        }, 2000);
+      }
+
+      function loop(ts) {
+        if (liveVideo.readyState >= 2) {
+          const vw = liveVideo.videoWidth, vh = liveVideo.videoHeight;
+
+          // Rolling slow-mo buffer (~16fps)
+          if (ts - lastCapturedAt > 62 && vw > 0 && vh > 0) {
+            lastCapturedAt = ts;
+            const cw = 420, ch = Math.round((vh / vw) * cw) || 236;
+            captureCanvas.width = cw; captureCanvas.height = ch;
+            captureCtx.drawImage(liveVideo, 0, 0, cw, ch);
+            frameBuffer.push(captureCanvas.toDataURL('image/jpeg', 0.62));
+            if (frameBuffer.length > MAX_FRAMES) frameBuffer.shift();
+            updateOpticalAnchor();
+          }
+
+          // Pixel-diff inside effective Wicket Zone
+          if (!isEditingZone && vw > 0 && vh > 0) {
+            const effX = Math.max(0, Math.min(0.92, zone.x + anchorOffset.x / window.innerWidth));
+            const effY = Math.max(0, Math.min(0.92, zone.y + anchorOffset.y / window.innerHeight));
+            const mw = 48, mh = 48;
+            motionCanvas.width = mw; motionCanvas.height = mh;
+            motionCtx.drawImage(liveVideo, effX * vw, effY * vh, zone.w * vw, zone.h * vh, 0, 0, mw, mh);
+            const data = motionCtx.getImageData(0, 0, mw, mh).data;
+            if (prevMotionFrame) {
+              let changed = 0;
+              for (let i = 0; i < data.length; i += 4) {
+                if (Math.abs(data[i] - prevMotionFrame[i]) + Math.abs(data[i + 1] - prevMotionFrame[i + 1]) + Math.abs(data[i + 2] - prevMotionFrame[i + 2]) > 68) changed++;
+              }
+              const pct = Math.min(100, Math.round((changed / (mw * mh)) * 100));
+              $('motionPctText').textContent = `${pct}%`;
+              $('motionBarFill').style.width = `${pct}%`;
+              $('motionBarFill').className = pct >= sensitivity ? 'h-full bg-rose-500 transition-all duration-75' : 'h-full bg-emerald-400 transition-all duration-75';
+              if (pct >= sensitivity) triggerHit(pct);
+            }
+            prevMotionFrame = new Uint8ClampedArray(data);
+          }
+
+          // MediaPipe 'T' sign check (~8fps)
+          if (gestureAutoOn && handLandmarker && ts - lastGestureTs > 125) {
+            const dt = ts - lastGestureTs;
+            lastGestureTs = ts;
+            const res = handLandmarker.detectForVideo(liveVideo, ts);
+            if (detectTHandSign(res.landmarks)) {
+              gestureHoldMs += dt;
+              const prog = Math.min(100, Math.round((gestureHoldMs / 650) * 100));
+              $('gestureBar').style.width = `${prog}%`;
+              if (gestureHoldMs >= 650 && Date.now() - lastDrsTriggerAt > 4000) {
+                lastDrsTriggerAt = Date.now();
+                gestureHoldMs = 0;
+                $('gestureBar').style.width = '0%';
+                showToast("'T' HAND SIGN DETECTED — DRS!");
+                openReplay(true);
+              }
+            } else {
+              gestureHoldMs = Math.max(0, gestureHoldMs - dt * 1.5);
+              $('gestureBar').style.width = `${Math.min(100, Math.round((gestureHoldMs / 650) * 100))}%`;
+            }
+          }
+        }
+        requestAnimationFrame(loop);
+      }
+
+      // ---------- 7. REPLAY & VERDICTS ----------
+      function renderReplayFrame(idx) {
+        const list = replayFrames.length > 0 ? replayFrames : frameBuffer;
+        if (!list.length) {
+          $('replayImg').classList.add('hidden'); $('replayEmpty').classList.remove('hidden');
+          $('replayFrameBadge').textContent = '0 / 0'; return;
+        }
+        $('replayImg').classList.remove('hidden'); $('replayEmpty').classList.add('hidden');
+        replayIdx = Math.max(0, Math.min(idx, list.length - 1));
+        $('replayImg').src = list[replayIdx];
+        $('replaySlider').max = list.length - 1;
+        $('replaySlider').value = replayIdx;
+        $('replayFrameBadge').textContent = `${replayIdx + 1} / ${list.length}`;
+      }
+
+      function stopReplay() { clearInterval(replayTimer); replayTimer = null; $('playReplayBtn').textContent = '▶ Play'; }
+
+      function openReplay(isDrs = false) {
+        stopReplay();
+        if (!replayFrames.length) replayFrames = [...frameBuffer];
+        $('replayTitle').textContent = isDrs ? 'DRS REVIEW — SLOW-MO' : 'SLOW-MO REPLAY';
+        $('replaySub').textContent = `${replayFrames.length} real frames captured`;
+        if (lastHitAudioPeak > 0) { $('replayAudioBadge').textContent = `MIC PEAK: ${lastHitAudioPeak}%`; $('replayAudioBadge').classList.remove('hidden'); }
+        else $('replayAudioBadge').classList.add('hidden');
+        replayZoom = 1; $('replayImg').style.transform = 'scale(1)'; $('zoomBtn').textContent = '1x';
+        $('replayModal').classList.remove('hidden');
+        renderReplayFrame(Math.max(0, replayFrames.length - 1));
+      }
+
+      $('openReplayBtn').addEventListener('click', () => openReplay(false));
+      $('drsReviewBtn').addEventListener('click', () => openReplay(true));
+      $('closeReplayBtn').addEventListener('click', () => { stopReplay(); $('replayModal').classList.add('hidden'); });
+      $('replaySlider').addEventListener('input', (e) => { stopReplay(); renderReplayFrame(parseInt(e.target.value, 10)); });
+      $('prevFrameBtn').addEventListener('click', () => { stopReplay(); renderReplayFrame(replayIdx - 1); });
+      $('nextFrameBtn').addEventListener('click', () => { stopReplay(); renderReplayFrame(replayIdx + 1); });
+      $('playReplayBtn').addEventListener('click', () => {
+        if (replayTimer) return stopReplay();
+        if (!replayFrames.length) return;
+        if (replayIdx >= replayFrames.length - 1) replayIdx = 0;
+        $('playReplayBtn').textContent = '⏸ Pause';
+        replayTimer = setInterval(() => { renderReplayFrame(replayIdx + 1); if (replayIdx >= replayFrames.length - 1) stopReplay(); }, replaySpeedMs);
+      });
+      document.querySelectorAll('.spd-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          replaySpeedMs = parseInt(btn.dataset.spd, 10);
+          document.querySelectorAll('.spd-btn').forEach(b => b.className = 'spd-btn py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold');
+          btn.className = 'spd-btn py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-[11px] font-bold';
+          if (replayTimer) { stopReplay(); $('playReplayBtn').click(); }
+        });
+      });
+      $('zoomBtn').addEventListener('click', () => {
+        replayZoom = replayZoom === 1 ? 2 : replayZoom === 2 ? 3 : 1;
+        $('replayImg').style.transform = `scale(${replayZoom})`;
+        $('zoomBtn').textContent = `${replayZoom}x`;
+      });
+      document.querySelectorAll('.verdict-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = btn.dataset.verdict;
+          playVerdictChime(v);
+          $('verdictText').textContent = v;
+          $('verdictCard').className = 'animate-verdict w-full max-w-md rounded-3xl border-4 border-white py-10 px-6 shadow-2xl ' +
+            (v === 'OUT' ? 'bg-rose-600' : v === 'NOT OUT' ? 'bg-emerald-600' : 'bg-amber-500');
+          $('verdictOverlay').classList.remove('hidden');
+        });
+      });
+      $('verdictOverlay').addEventListener('click', () => $('verdictOverlay').classList.add('hidden'));
+
+      // ---------- 8. MIC SNICKO ----------
+      const snickoCanvas = $('snickoCanvas');
+      const snickoCtx = snickoCanvas.getContext('2d');
+      $('snickoToggleBtn').addEventListener('click', async () => {
+        if (snickoOn) {
+          snickoOn = false; cancelAnimationFrame(snickoRaf);
+          $('snickoPanel').classList.add('hidden'); $('snickoBtnLabel').textContent = 'Snicko';
+          $('snickoToggleBtn').classList.remove('border-emerald-400', 'text-emerald-300'); return;
+        }
+        try {
+          ensureAudioCtx();
+          if (!micStream || !micStream.getAudioTracks().length) micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const src = audioCtx.createMediaStreamSource(micStream);
+          analyser = audioCtx.createAnalyser(); analyser.fftSize = 256; src.connect(analyser);
+          snickoOn = true; $('snickoPanel').classList.remove('hidden'); $('snickoBtnLabel').textContent = 'Snicko ON';
+          $('snickoToggleBtn').classList.add('border-emerald-400', 'text-emerald-300');
+          drawSnicko();
+        } catch (_) { showToast('Mic permission blocked'); }
+      });
+
+      function drawSnicko() {
+        if (!snickoOn || !analyser) return;
+        snickoCanvas.width = snickoCanvas.clientWidth || 320; snickoCanvas.height = snickoCanvas.clientHeight || 44;
+        const w = snickoCanvas.width, h = snickoCanvas.height;
+        const buf = new Uint8Array(analyser.frequencyBinCount); analyser.getByteTimeDomainData(buf);
+        snickoCtx.fillStyle = '#04070d'; snickoCtx.fillRect(0, 0, w, h);
+        let peak = 0; snickoCtx.beginPath(); const step = w / buf.length;
+        for (let i = 0; i < buf.length; i++) {
+          const v = (buf[i] - 128) / 128; if (Math.abs(v) > peak) peak = Math.abs(v);
+          const y = h / 2 + v * (h * 0.45);
+          if (i === 0) snickoCtx.moveTo(0, y); else snickoCtx.lineTo(i * step, y);
+        }
+        const pct = Math.min(100, Math.round(peak * 100));
+        snickoPeak = pct > snickoPeak ? pct : Math.max(pct, snickoPeak - 1);
+        snickoCtx.strokeStyle = pct > 35 ? '#ff2a54' : '#00ff87'; snickoCtx.lineWidth = pct > 35 ? 2.5 : 1.8; snickoCtx.stroke();
+        $('snickoPeakText').textContent = pct > 35 ? `⚡ SPIKE ${pct}%` : `PEAK: ${snickoPeak}%`;
+        snickoRaf = requestAnimationFrame(drawSnicko);
+      }
+
+      // ---------- 9. OPTIONAL 2ND PHONE LINK ----------
+      let peer = null;
+      const myCode = String(Math.floor(1000 + Math.random() * 9000));
+      $('roomCodeText').textContent = myCode;
+      function loadPeer(cb) {
+        if (window.Peer) return cb(true);
+        const s = document.createElement('script'); s.src = 'https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js';
+        s.onload = () => cb(true); s.onerror = () => cb(false); document.head.appendChild(s);
+      }
+      function initPeerHost() {
+        loadPeer((ok) => {
+          if (!ok) { $('peerStatus').textContent = 'PeerJS offline/blocked. Use single-phone Replay.'; return; }
+          if (peer) return;
+          try {
+            peer = new Peer('SMARTDRS-' + myCode);
+            peer.on('open', () => { $('peerStatus').textContent = `Room ${myCode} ready.`; });
+            peer.on('call', (call) => {
+              call.answer(stream || undefined);
+              call.on('stream', (rem) => {
+                $('remoteVideo').srcObject = rem; $('remotePip').classList.remove('hidden');
+                $('linkDot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+                $('peerStatus').textContent = '✅ 2nd Phone Connected!';
+              });
+            });
+            peer.on('error', () => { $('peerStatus').textContent = 'Link error. Check internet.'; });
+          } catch (_) { $('peerStatus').textContent = 'WebRTC unavailable.'; }
+        });
+      }
+      $('linkBtn').addEventListener('click', () => { $('linkModal').classList.remove('hidden'); initPeerHost(); });
+      $('closeLinkBtn').addEventListener('click', () => $('linkModal').classList.add('hidden'));
+      $('copyLinkBtn').addEventListener('click', () => {
+        const tmp = document.createElement('textarea');
+        tmp.value = `${window.location.href.split('?')[0]}?join=${myCode}`;
+        document.body.appendChild(tmp); tmp.select();
+        try { document.execCommand('copy'); showToast('Join link copied!'); } catch (_) {}
+        document.body.removeChild(tmp);
+      });
+      $('connectPeerBtn').addEventListener('click', () => {
+        const code = $('joinCodeInput').value.trim();
+        if (code.length !== 4) return showToast('Enter 4-digit room code');
+        loadPeer((ok) => {
+          if (!ok || !peer) return;
+          const call = peer.call('SMARTDRS-' + code, stream);
+          if (call) call.on('stream', (rem) => {
+            $('remoteVideo').srcObject = rem; $('remotePip').classList.remove('hidden');
+            $('linkDot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+            $('linkModal').classList.add('hidden');
+          });
+        });
+      });
+
+      // ---------- 10. SCORECARD ----------
+      function saveAndRenderScore() {
+        try { localStorage.setItem('smartdrs_lock_score', JSON.stringify(scoreState)); } catch (_) {}
+        $('scoreText').textContent = `${scoreState.runs}/${scoreState.wickets}`;
+        $('oversText').textContent = `(${Math.floor(scoreState.balls / 6)}.${scoreState.balls % 6})`;
+      }
+      saveAndRenderScore();
+      document.querySelectorAll('.sc-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = btn.dataset.score;
+          scoreState.history.push({ runs: scoreState.runs, wickets: scoreState.wickets, balls: scoreState.balls });
+          if (v === 'W') { scoreState.wickets++; scoreState.balls++; }
+          else if (v === 'EX') scoreState.runs++;
+          else { scoreState.runs += parseInt(v, 10); scoreState.balls++; }
+          saveAndRenderScore();
+        });
+      });
+      $('undoScoreBtn').addEventListener('click', () => {
+        const prev = scoreState.history.pop();
+        if (prev) { scoreState = { ...prev, history: scoreState.history }; saveAndRenderScore(); }
+      });
+      $('resetScoreBtn').addEventListener('click', () => {
+        scoreState = { runs: 0, wickets: 0, balls: 0, history: [] }; saveAndRenderScore(); showToast('Scorecard reset');
+      });
+    })();
+  </script>
+</body>
+</html>
+```
