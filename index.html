@@ -1,16 +1,17 @@
 <!DOCTYPE html>
+<html lang="en"><!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SmartDRS Ultra Live</title>
+  <title>SmartDRS Pro</title>
   <style>
     :root {
-      --bg: #06090e;
-      --panel: #0f1622;
-      --panel-2: #162033;
-      --border: #24334d;
-      --text: #eef4ff;
+      --bg: #070b12;
+      --card: #101724;
+      --card-2: #162033;
+      --border: #25344f;
+      --text: #f1f5ff;
       --muted: #8fa3c0;
       --accent: #00e0a4;
       --danger: #ff4757;
@@ -23,65 +24,89 @@
       background: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      display: flex;
-      flex-direction: column;
       min-height: 100dvh;
     }
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding-bottom: 24px;
+    }
     header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 10px 14px;
-      background: var(--panel);
+      background: rgba(16, 23, 36, 0.96);
       border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
       gap: 8px;
       flex-wrap: wrap;
     }
-    .brand { font-weight: 800; letter-spacing: 0.4px; font-size: 15px; display: flex; align-items: center; gap: 6px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s infinite; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-    .score-pill {
-      background: var(--panel-2);
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      background: var(--card-2);
       border: 1px solid var(--border);
-      padding: 5px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
     }
     .stage-wrap {
       position: relative;
       width: 100%;
-      aspect-ratio: 16 / 10;
-      max-height: 50dvh;
-      background: #040609;
+      aspect-ratio: 16 / 9;
+      max-height: 54dvh;
+      background: #04060a;
       overflow: hidden;
+      border-bottom: 1px solid var(--border);
       touch-action: none;
     }
-    video, canvas#overlay {
+    video#video, canvas#overlay {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
     }
-    .hud-top {
+    .cam-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 13px;
+      gap: 8px;
+      z-index: 1;
+      text-align: center;
+      padding: 16px;
+    }
+    .hud {
       position: absolute;
       top: 8px; left: 8px; right: 8px;
       z-index: 4;
       display: flex;
       justify-content: space-between;
       gap: 6px;
-      pointer-events: none;
       flex-wrap: wrap;
+      pointer-events: none;
     }
     .badge {
-      background: rgba(6, 9, 14, 0.84);
+      background: rgba(7, 11, 18, 0.85);
       border: 1px solid rgba(255,255,255,0.16);
       padding: 4px 8px;
       border-radius: 6px;
       font-size: 11px;
       font-weight: 700;
     }
+    .badge.ok { border-color: var(--accent); color: var(--accent); }
     .badge.rec { border-color: var(--danger); color: #ff8b94; }
     .badge.blue { border-color: var(--blue); color: #bae6fd; }
     .verdict {
@@ -89,58 +114,57 @@
       left: 50%; top: 50%;
       transform: translate(-50%, -50%);
       z-index: 8;
-      background: rgba(6, 9, 14, 0.95);
+      background: rgba(7, 11, 18, 0.96);
       border: 2px solid var(--accent);
       padding: 12px 22px;
       border-radius: 12px;
       font-size: 21px;
       font-weight: 800;
-      letter-spacing: 0.8px;
       display: none;
       text-align: center;
-      box-shadow: 0 12px 35px rgba(0,0,0,0.7);
       min-width: 220px;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.7);
     }
-    .verdict small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 4px; letter-spacing: 0; }
+    .verdict small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 4px; }
     .verdict.out { border-color: var(--danger); color: var(--danger); }
-    .verdict.safe { border-color: var(--accent); color: var(--accent); }
     .verdict.review { border-color: var(--warn); color: var(--warn); }
-    .controls {
-      padding: 9px 10px;
+    .toolbar {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
       gap: 6px;
-      background: var(--panel);
+      padding: 10px 12px;
+      background: var(--card);
       border-bottom: 1px solid var(--border);
     }
     button, input, select {
-      background: var(--panel-2);
+      background: var(--card-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 8px 9px;
+      padding: 9px 10px;
       font-size: 12px;
       font-weight: 700;
     }
-    button.primary { background: var(--accent); color: #041510; border-color: transparent; }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #041610; border-color: transparent; }
     button.danger { background: var(--danger); color: #fff; border-color: transparent; }
     button.warn { background: var(--warn); color: #1b1200; border-color: transparent; }
     button.blue { background: var(--blue); color: #031520; border-color: transparent; }
     button.active { outline: 2px solid var(--accent); background: #1e3345; }
-    .grid-2 {
+    .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
       padding: 12px;
     }
     .card {
-      background: var(--panel);
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
+      border-radius: 12px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
     .card-head {
       display: flex;
@@ -148,752 +172,2403 @@
       align-items: center;
       gap: 8px;
     }
-    .card h3 { margin: 0; font-size: 13px; color: var(--muted); }
-    .lbw-panel {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
+    .card h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .grow { flex: 1; min-width: 120px; }
+    canvas.replay { width: 100%; height: 165px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); }
+    canvas.snicko { width: 100%; height: 70px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); }
+    video.remote { width: 100%; height: 150px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); object-fit: cover; }
+    .meter { height: 8px; background: #05080e; border-radius: 999px; overflow: hidden; }
+    .meter > i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 70ms linear; }
+    input[type="range"] { padding: 0; width: 100%; accent-color: var(--accent); }
+    .lbw-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .lbw-box {
-      background: var(--panel-2);
+      background: var(--card-2);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 7px 6px;
       text-align: center;
-      font-size: 11px;
+      font-size: 10.5px;
     }
     .lbw-box b { display: block; font-size: 12px; margin-top: 2px; color: var(--accent); }
     .lbw-box.red { border-color: var(--danger); }
     .lbw-box.red b { color: var(--danger); }
     .lbw-box.amber { border-color: var(--warn); }
     .lbw-box.amber b { color: var(--warn); }
-    .meter {
-      height: 8px;
-      background: #06090e;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .meter > i {
-      display: block;
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 70ms linear;
-    }
-    canvas.mini { width: 100%; height: 155px; background: #05080d; border-radius: 8px; border: 1px solid var(--border); }
-    canvas.snicko { width: 100%; height: 74px; background: #05080d; border-radius: 8px; border: 1px solid var(--border); }
-    video.remote { width: 100%; height: 145px; background: #05080d; border-radius: 8px; border: 1px solid var(--border); object-fit: cover; }
-    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    input[type="range"] { padding: 0; width: 100%; accent-color: var(--accent); }
-    .muted { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
     .timeline { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
-    .ball-chip {
+    .chip {
       min-width: 28px; height: 28px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
       font-size: 12px; font-weight: 700;
-      background: var(--panel-2); border: 1px solid var(--border);
+      background: var(--card-2); border: 1px solid var(--border);
     }
-    .ball-chip.W { background: var(--danger); border-color: var(--danger); color: #fff; }
-    .ball-chip.B4 { background: var(--blue); border-color: var(--blue); color: #031520; }
-    .ball-chip.B6 { background: var(--accent); border-color: var(--accent); color: #041510; }
-    .player-list { display: flex; flex-wrap: wrap; gap: 5px; }
-    .player-tag {
-      padding: 4px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-      background: var(--panel-2); border: 1px solid var(--border); cursor: pointer;
+    .chip.W { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .chip.B4 { background: var(--blue); border-color: var(--blue); color: #031520; }
+    .chip.B6 { background: var(--accent); border-color: var(--accent); color: #041610; }
+    .muted { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    /* Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 5, 9, 0.86);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
-    .player-tag.active { border-color: var(--accent); color: var(--accent); }
-    .player-tag.out { border-color: var(--danger); color: var(--danger); text-decoration: line-through; opacity: 0.7; }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
   </style>
 </head>
 <body>
+<div class="app-shell">
   <header>
-    <div class="brand"><span class="dot" id="recDot" style="display:none;"></span> SmartDRS Ultra Live</div>
-    <div class="score-pill" id="scorePill">0/0 (0.0 ov)</div>
+    <div class="brand"><span class="dot" id="recDot" style="display:none;"></span> SmartDRS Pro</div>
+    <div class="header-right">
+      <div class="pill" id="scorePill">0/0 (0.0 ov)</div>
+      <div class="pill" id="userPill">Guest</div>
+      <button id="btnOpenAuth">Login / Admin</button>
+    </div>
   </header>
 
-  <div class="stage-wrap" id="stage">
+  <div class="stage-wrap">
+    <div class="cam-placeholder" id="camPlaceholder">
+      <b>Camera Ready</b>
+      <span>Start Cam dabayein (HTTPS ya localhost par permission allow karein).</span>
+    </div>
     <video id="video" playsinline muted autoplay></video>
     <canvas id="overlay"></canvas>
-    <div class="hud-top">
-      <div class="badge" id="toolStatus">Mode: Set Wicket</div>
-      <div class="badge blue" id="lbwModeBadge">LBW: OFF</div>
-      <div class="badge" id="syncBadge">Sync: Offline</div>
-      <div class="badge rec" id="bufStatus">Buffer: 0.0s</div>
+    <div class="hud">
+      <div class="badge" id="wktBadge">Wicket: Unlocked</div>
+      <div class="badge blue" id="crsBadge">Crease: Unlocked</div>
+      <div class="badge rec" id="bufBadge">Buffer: 0.0s</div>
     </div>
     <div class="verdict" id="verdictBox">OUT<small>Auto Decision</small></div>
   </div>
 
-  <div class="controls">
+  <div class="toolbar">
     <button class="primary" id="btnCam">Start Cam</button>
-    <button id="btnSetWicket" class="active">Set Wicket</button>
-    <button id="btnSetLine">Set Crease Line</button>
-    <button id="btnLock">Lock All</button>
-    <button id="btnLbwMode">LBW Mode</button>
-    <button id="btnRunOutCheck" class="blue">Run-Out Check</button>
+    <button id="btnFlipCam">Flip Cam</button>
+    <button id="btnEditWkt" class="active">Edit Wicket</button>
+    <button id="btnLockWkt">Lock Wicket</button>
+    <button id="btnEditCrs">Edit Crease</button>
+    <button id="btnLockCrs">Lock Crease</button>
+    <button id="btnLbwMode">LBW: OFF</button>
     <button id="btnMic">Mic: OFF</button>
     <button id="btnSiren" class="active">Siren: ON</button>
     <button class="danger" id="btnDrs">DRS Appeal</button>
   </div>
 
-  <div class="grid-2">
+  <div class="grid">
+    <!-- Replay & Decision Card -->
     <div class="card">
       <div class="card-head">
-        <h3>TV Third Umpire &amp; LBW Decision</h3>
+        <h3>TV Umpire Replay (12s)</h3>
         <span class="muted" id="decisionLabel">Waiting...</span>
       </div>
-      <div class="lbw-panel">
+      <div class="lbw-grid">
         <div class="lbw-box" id="boxPitch">PITCHING<b id="valPitch">-</b></div>
         <div class="lbw-box" id="boxImpact">IMPACT<b id="valImpact">-</b></div>
         <div class="lbw-box" id="boxWicket">WICKETS<b id="valWicket">-</b></div>
       </div>
-      <canvas class="mini" id="replayCanvas"></canvas>
+      <canvas class="replay" id="replayCanvas"></canvas>
       <input type="range" id="scrubber" min="0" max="0" value="0" />
       <div class="row">
         <button id="btnPlaySlow">Play 0.3x</button>
-        <button id="btnPrevFrame">-1F</button>
-        <button id="btnNextFrame">+1F</button>
+        <button id="btnPrev">-1F</button>
+        <button id="btnNext">+1F</button>
         <button id="btnJumpHit" class="warn">Jump Hit</button>
         <button id="btnZoom">Zoom: 1x</button>
-        <button id="btnClearDrs">Live</button>
+        <button id="btnLive">Live</button>
       </div>
-      <div class="muted" id="drsInfo">Set Crease Line se Run-Out line lagao. Ball wicket zone par lagte hi app auto RUN OUT / LBW verdict dega.</div>
     </div>
 
+    <!-- Scorecard & Snicko Card -->
     <div class="card">
       <div class="card-head">
-        <h3>Noise-Filtered Snicko &amp; Hit Meter</h3>
-        <span class="muted" id="hitAlertText">Idle</span>
+        <h3>Snicko &amp; Live Scorecard</h3>
+        <span class="muted" id="hitText">Idle</span>
       </div>
       <div class="meter"><i id="motionBar"></i></div>
       <canvas class="snicko" id="snickoCanvas"></canvas>
       <div class="row">
-        <label class="muted">Sensitivity:</label>
-        <input type="range" id="sensSlider" min="15" max="70" value="30" style="flex:1;" />
+        <span class="muted">Sensitivity</span>
+        <input type="range" id="sensSlider" min="15" max="70" value="30" class="grow" />
       </div>
       <div class="row">
-        <button id="btnDot">0</button>
-        <button id="btnRun1">+1</button>
-        <button id="btnRun2">+2</button>
-        <button id="btnRun4">+4</button>
-        <button id="btnRun6">+6</button>
-        <button id="btnWicket" class="danger">OUT</button>
-        <button id="btnResetScore">Reset</button>
+        <button id="btn0">0</button>
+        <button id="btn1">+1</button>
+        <button id="btn2">+2</button>
+        <button id="btn4">+4</button>
+        <button id="btn6">+6</button>
+        <button id="btnOut" class="danger">OUT</button>
+        <button id="btnSaveMatch" class="primary">Save Match</button>
+        <button id="btnReset">Reset</button>
       </div>
       <div class="timeline" id="timeline"></div>
     </div>
 
+    <!-- 2nd Phone Sync Card -->
     <div class="card">
       <div class="card-head">
-        <h3>Players / Batting Roster</h3>
-        <span class="muted" id="activeBatterLabel">Striker: None</span>
-      </div>
-      <div class="row">
-        <input id="playerInput" placeholder="Player name add karein..." style="flex:1; min-width:140px;" />
-        <button class="primary" id="btnAddPlayer">Add</button>
-      </div>
-      <div class="player-list" id="playerList"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <h3>2nd Phone Live Cam &amp; Verdict Sync</h3>
+        <h3>2nd Phone Live Cam Sync</h3>
         <span class="muted" id="peerState">Offline</span>
       </div>
       <video class="remote" id="remoteVideo" playsinline autoplay></video>
       <div class="row">
-        <input id="roomInput" placeholder="Room ID (e.g. gully-drs-1)" style="flex:1; min-width:130px;" />
-        <button class="blue" id="btnHostCam">Host Cam</button>
-        <button id="btnJoinCam">Join Cam</button>
+        <input id="roomInput" class="grow" placeholder="Room ID (e.g. match-101)" />
+        <button id="btnHost" class="blue">Host</button>
+        <button id="btnJoin">Join</button>
       </div>
-      <div class="muted">Phone 1: Host Cam. Phone 2: same Room ID daal kar Join Cam. OUT/NOT OUT verdict dono phones par sync hoga.</div>
+      <div class="muted">Dono phone mein same Room ID daalein. OUT / NOT OUT verdict aur siren dono phone par sync honge.</div>
+    </div>
+
+    <!-- Player Match History Summary Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Saved Match History</h3>
+        <span class="muted" id="histUserLabel">Login karke dekhein</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Date</th><th>Player</th><th>Runs</th><th>Outs</th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
+</div>
 
-  <script>
-    const video = document.getElementById('video');
-    const remoteVideo = document.getElementById('remoteVideo');
-    const overlay = document.getElementById('overlay');
-    const octx = overlay.getContext('2d');
-    const snickoCanvas = document.getElementById('snickoCanvas');
-    const sctx = snickoCanvas.getContext('2d');
-    const replayCanvas = document.getElementById('replayCanvas');
-    const rctx = replayCanvas.getContext('2d');
-    const scrubber = document.getElementById('scrubber');
+<!-- Auth / Admin Modal -->
+<div class="modal-bg" id="authModal">
+  <div class="modal">
+    <div class="card-head">
+      <h3>Account Login &amp; Admin Panel</h3>
+      <button id="btnCloseAuth">Close</button>
+    </div>
+    <div class="muted">Default Admin: <b>admin</b> / <b>1234</b></div>
+    <div class="row">
+      <input id="loginUser" class="grow" placeholder="Username" />
+      <input id="loginPass" type="password" class="grow" placeholder="Password" />
+      <button id="btnLogin" class="primary">Login</button>
+      <button id="btnLogout">Logout</button>
+    </div>
+    <div id="adminSection" style="display:none; border-top:1px solid var(--border); padding-top:10px; gap:8px; flex-direction:column;">
+      <div class="muted"><b>Admin: Naya Player Account Banayein</b></div>
+      <div class="row">
+        <input id="newName" class="grow" placeholder="Player Full Name" />
+        <input id="newUser" class="grow" placeholder="Username" />
+        <input id="newPass" class="grow" placeholder="Password" />
+        <button id="btnCreateUser" class="blue">Create</button>
+      </div>
+      <div class="muted" id="accountsList"></div>
+    </div>
+  </div>
+</div>
 
-    const workCanvas = document.createElement('canvas');
-    workCanvas.width = 160;
-    workCanvas.height = 100;
-    const wctx = workCanvas.getContext('2d', { willReadFrequently: true });
+<script>
+  // --- Accounts & Match History (localStorage) ---
+  const USERS_KEY = 'smartdrs_users_v1';
+  const HIST_KEY = 'smartdrs_history_v1';
+  const SESSION_KEY = 'smartdrs_session_v1';
 
-    let stream = null, micStream = null, prevFrame = null;
-    let zone = { x: 0.36, y: 0.28, w: 0.28, h: 0.44 };
-    let creaseX = 0.24;
-    let editTool = 'wicket';
-    let locked = false, dragging = false, dragStart = null;
-    let lbwMode = false;
-    let sirenEnabled = true;
-    let lastHitTime = 0;
+  let users = JSON.parse(localStorage.getItem(USERS_KEY) || '[{"name":"Admin","user":"admin","pass":"1234","role":"admin"}]');
+  let history = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  let currentUser = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
 
-    // Continuous 12-second rolling buffer
-    const MAX_FRAMES = 144;
-    const CAPTURE_MS = 85;
-    let lastCapture = 0;
-    let liveFrames = [];
-    let frozenFrames = [];
-    let isDrsFrozen = false;
-    let replayIdx = 0;
-    let slowTimer = null;
-    let zoomLevel = 1;
+  function saveAccounts() {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    localStorage.setItem(HIST_KEY, JSON.stringify(history));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+  }
 
-    // Noise-filtered Snicko
-    let micEnabled = false, audioCtx = null, analyser = null, micData = null;
+  function renderAuthUI() {
+    document.getElementById('userPill').textContent = currentUser ? `${currentUser.name} (${currentUser.role})` : 'Guest';
+    document.getElementById('histUserLabel').textContent = currentUser ? currentUser.name : 'All / Guest';
+    document.getElementById('adminSection').style.display = currentUser?.role === 'admin' ? 'flex' : 'none';
+    document.getElementById('accountsList').textContent = 'Accounts: ' + users.map(u => `${u.name} (@${u.user})`).join(', ');
 
-    // Scorecard & Players
-    const SCORE_KEY = 'smartdrs_ultra_score_v4';
-    let score = JSON.parse(localStorage.getItem(SCORE_KEY) || '{"runs":0,"wkts":0,"balls":0,"log":[],"players":[],"striker":-1}');
+    const rows = currentUser && currentUser.role !== 'admin'
+      ? history.filter(h => h.user === currentUser.user)
+      : history;
+    document.getElementById('historyBody').innerHTML = rows.slice(-10).reverse().map(r =>
+      `<tr><td>${r.date}</td><td>${r.name}</td><td>${r.runs}</td><td>${r.outs}</td></tr>`
+    ).join('') || '<tr><td colspan="4" class="muted">Abhi koi saved match nahi hai.</td></tr>';
+  }
+  renderAuthUI();
 
-    // PeerJS 2nd-phone sync
-    let peer = null;
-    let dataConns = [];
+  document.getElementById('btnOpenAuth').onclick = () => document.getElementById('authModal').classList.add('open');
+  document.getElementById('btnCloseAuth').onclick = () => document.getElementById('authModal').classList.remove('open');
+  document.getElementById('btnLogin').onclick = () => {
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value.trim();
+    const found = users.find(x => x.user === u && x.pass === p);
+    if (!found) return alert('Galat username ya password!');
+    currentUser = found;
+    saveAccounts();
+    renderAuthUI();
+    document.getElementById('authModal').classList.remove('open');
+  };
+  document.getElementById('btnLogout').onclick = () => {
+    currentUser = null;
+    saveAccounts();
+    renderAuthUI();
+  };
+  document.getElementById('btnCreateUser').onclick = () => {
+    if (currentUser?.role !== 'admin') return;
+    const name = document.getElementById('newName').value.trim();
+    const user = document.getElementById('newUser').value.trim();
+    const pass = document.getElementById('newPass').value.trim();
+    if (!name || !user || !pass) return alert('Saari details bharein');
+    if (users.some(x => x.user === user)) return alert('Yeh username pehle se hai');
+    users.push({ name, user, pass, role: 'player' });
+    document.getElementById('newName').value = '';
+    document.getElementById('newUser').value = '';
+    document.getElementById('newPass').value = '';
+    saveAccounts();
+    renderAuthUI();
+  };
 
-    function broadcastVerdict(payload) {
-      dataConns.forEach(c => {
-        if (c && c.open) {
-          try { c.send(payload); } catch {}
-        }
-      });
-    }
+  // --- Video, Canvas & State ---
+  const video = document.getElementById('video');
+  const remoteVideo = document.getElementById('remoteVideo');
+  const overlay = document.getElementById('overlay');
+  const octx = overlay.getContext('2d');
+  const replayCanvas = document.getElementById('replayCanvas');
+  const rctx = replayCanvas.getContext('2d');
+  const snickoCanvas = document.getElementById('snickoCanvas');
+  const sctx = snickoCanvas.getContext('2d');
+  const scrubber = document.getElementById('scrubber');
 
-    function renderPlayers() {
-      const list = document.getElementById('playerList');
-      list.innerHTML = '';
-      score.players.forEach((p, idx) => {
-        const el = document.createElement('div');
-        el.className = `player-tag ${idx === score.striker ? 'active' : ''} ${p.out ? 'out' : ''}`;
-        el.textContent = `${p.name}${p.out ? ' (OUT)' : ''}`;
-        el.onclick = () => {
-          score.striker = idx;
-          renderPlayers();
-          saveScore();
-        };
-        list.appendChild(el);
-      });
-      const striker = score.players[score.striker];
-      document.getElementById('activeBatterLabel').textContent = striker ? `Striker: ${striker.name}` : 'Striker: None';
-    }
+  const workCanvas = document.createElement('canvas');
+  workCanvas.width = 160; workCanvas.height = 90;
+  const wctx = workCanvas.getContext('2d', { willReadFrequently: true });
 
-    function saveScore() {
-      localStorage.setItem(SCORE_KEY, JSON.stringify(score));
-    }
+  let stream = null, micStream = null, facingMode = 'environment';
+  let prevFrame = null;
+  let zone = { x: 0.36, y: 0.25, w: 0.26, h: 0.48 };
+  let creaseX = 0.24;
+  let wicketLocked = false, creaseLocked = false;
+  let editTool = 'wicket';
+  let dragging = false, dragStart = null;
+  let lbwMode = false, sirenEnabled = true;
+  let lastHitTime = 0;
 
-    function renderScore() {
-      const ov = `${Math.floor(score.balls / 6)}.${score.balls % 6}`;
-      document.getElementById('scorePill').textContent = `${score.runs}/${score.wkts} (${ov} ov)`;
-      const tl = document.getElementById('timeline');
-      tl.innerHTML = score.log.slice(-12).map(item => {
-        const cls = item === 'W' ? 'W' : item === '4' ? 'B4' : item === '6' ? 'B6' : '';
-        return `<div class="ball-chip ${cls}">${item}</div>`;
-      }).join('');
-      renderPlayers();
-      saveScore();
-    }
+  // Rolling 12s buffer
+  const MAX_FRAMES = 140, CAPTURE_MS = 85;
+  let lastCapture = 0, liveFrames = [], frozenFrames = [], isFrozen = false;
+  let replayIdx = 0, slowTimer = null, zoomLevel = 1;
+
+  // Audio
+  let micEnabled = false, audioCtx = null, analyser = null, micData = null;
+
+  // Score
+  const SCORE_KEY = 'smartdrs_clean_score_v1';
+  let score = JSON.parse(localStorage.getItem(SCORE_KEY) || '{"runs":0,"wkts":0,"balls":0,"log":[]}');
+
+  function renderScore() {
+    document.getElementById('scorePill').textContent = `${score.runs}/${score.wkts} (${Math.floor(score.balls / 6)}.${score.balls % 6} ov)`;
+    document.getElementById('timeline').innerHTML = score.log.slice(-12).map(i =>
+      `<div class="chip ${i === 'W' ? 'W' : i === '4' ? 'B4' : i === '6' ? 'B6' : ''}">${i}</div>`
+    ).join('');
+    localStorage.setItem(SCORE_KEY, JSON.stringify(score));
+  }
+  renderScore();
+
+  function addBall(runs, label) {
+    if (label === 'W') score.wkts += 1; else score.runs += runs;
+    score.balls += 1; score.log.push(label);
     renderScore();
+    if (label === 'W') showVerdict('OUT!', 'Wicket logged', 'out');
+  }
 
-    document.getElementById('btnAddPlayer').onclick = () => {
-      const inp = document.getElementById('playerInput');
-      const name = inp.value.trim();
-      if (!name) return;
-      score.players.push({ name, out: false });
-      if (score.striker === -1) score.striker = score.players.length - 1;
-      inp.value = '';
-      renderScore();
-    };
+  document.getElementById('btn0').onclick = () => addBall(0, '0');
+  document.getElementById('btn1').onclick = () => addBall(1, '1');
+  document.getElementById('btn2').onclick = () => addBall(2, '2');
+  document.getElementById('btn4').onclick = () => addBall(4, '4');
+  document.getElementById('btn6').onclick = () => addBall(6, '6');
+  document.getElementById('btnOut').onclick = () => addBall(0, 'W');
+  document.getElementById('btnReset').onclick = () => { score = { runs: 0, wkts: 0, balls: 0, log: [] }; renderScore(); };
+  document.getElementById('btnSaveMatch').onclick = () => {
+    const who = currentUser || { name: 'Guest', user: 'guest' };
+    history.push({
+      date: new Date().toLocaleDateString('en-IN'),
+      name: who.name,
+      user: who.user,
+      runs: score.runs,
+      outs: score.wkts
+    });
+    saveAccounts();
+    renderAuthUI();
+    showVerdict('MATCH SAVED', `${who.name}: ${score.runs}/${score.wkts}`, 'review');
+  };
 
-    function playOutSiren() {
-      if (!sirenEnabled) return;
-      try {
-        const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sawtooth';
-        const now = ctx.currentTime;
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.linearRampToValueAtTime(980, now + 0.28);
-        osc.frequency.linearRampToValueAtTime(520, now + 0.56);
-        osc.frequency.linearRampToValueAtTime(980, now + 0.85);
-        gain.gain.setValueAtTime(0.22, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.96);
-      } catch {}
+  // --- Camera Start / Flip ---
+  async function startCam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Camera API blocked hai. Page ko HTTPS (GitHub Pages) ya localhost par kholein.');
+      return null;
     }
-
-    function showVerdict(title, sub = '', cls = '', fromRemote = false) {
-      const el = document.getElementById('verdictBox');
-      el.innerHTML = `${title}<small>${sub}</small>`;
-      el.className = `verdict ${cls}`;
-      el.style.display = 'block';
-      clearTimeout(showVerdict._t);
-      showVerdict._t = setTimeout(() => { el.style.display = 'none'; }, 2600);
-
-      if (cls === 'out') playOutSiren();
-      if (!fromRemote) broadcastVerdict({ type: 'verdict', title, sub, cls });
-    }
-
-    function setLbwPanel(pitch, impact, wicket, pitchCls = '', impCls = '', wktCls = '', label = '') {
-      const bp = document.getElementById('boxPitch');
-      const bi = document.getElementById('boxImpact');
-      const bw = document.getElementById('boxWicket');
-      bp.className = `lbw-box ${pitchCls}`;
-      bi.className = `lbw-box ${impCls}`;
-      bw.className = `lbw-box ${wktCls}`;
-      document.getElementById('valPitch').textContent = pitch;
-      document.getElementById('valImpact').textContent = impact;
-      document.getElementById('valWicket').textContent = wicket;
-      if (label) document.getElementById('decisionLabel').textContent = label;
-    }
-
-    function beepHit() {
-      try {
-        const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.value = 340;
-        g.gain.setValueAtTime(0.18, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
-        osc.connect(g).connect(ctx.destination);
-        osc.start(); osc.stop(ctx.currentTime + 0.23);
-      } catch {}
-    }
-
-    async function startCam() {
-      if (stream) stream.getTracks().forEach(t => t.stop());
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       });
       video.srcObject = stream;
       await video.play();
+      document.getElementById('camPlaceholder').style.display = 'none';
       document.getElementById('recDot').style.display = 'inline-block';
       document.getElementById('btnCam').textContent = 'Cam ON';
       document.getElementById('btnCam').classList.add('active');
       return stream;
+    } catch (err) {
+      alert('Camera permission error: ' + err.message);
+      return null;
     }
+  }
+  document.getElementById('btnCam').onclick = startCam;
+  document.getElementById('btnFlipCam').onclick = () => {
+    facingMode = facingMode === 'environment' ? 'user' : 'environment';
+    startCam();
+  };
 
-    async function toggleMic(btn) {
-      if (micEnabled) {
-        micEnabled = false;
-        if (micStream) micStream.getTracks().forEach(t => t.stop());
-        micStream = null; analyser = null;
-        btn.textContent = 'Mic: OFF'; btn.classList.remove('active');
-        return;
-      }
-      try {
-        micStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
-        });
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        const src = audioCtx.createMediaStreamSource(micStream);
-        const hp = audioCtx.createBiquadFilter();
-        hp.type = 'highpass'; hp.frequency.value = 350;
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.65;
-        src.connect(hp).connect(analyser);
-        micData = new Uint8Array(analyser.frequencyBinCount);
-        micEnabled = true; btn.textContent = 'Mic: ON'; btn.classList.add('active');
-      } catch (e) { alert('Mic error: ' + e.message); }
+  // --- Mic Snicko (Noise-Filtered) ---
+  document.getElementById('btnMic').onclick = async (e) => {
+    if (micEnabled) {
+      micEnabled = false;
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      micStream = null; analyser = null;
+      e.target.textContent = 'Mic: OFF'; e.target.classList.remove('active');
+      return;
     }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
+      });
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(micStream);
+      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 360;
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.65;
+      src.connect(hp).connect(analyser);
+      micData = new Uint8Array(analyser.frequencyBinCount);
+      micEnabled = true; e.target.textContent = 'Mic: ON'; e.target.classList.add('active');
+    } catch (err) { alert('Mic error: ' + err.message); }
+  };
 
-    document.getElementById('btnCam').onclick = () => startCam().catch(err => alert('Camera error: ' + err.message));
-    document.getElementById('btnMic').onclick = (e) => toggleMic(e.target);
-    document.getElementById('btnSiren').onclick = (e) => {
-      sirenEnabled = !sirenEnabled;
-      e.target.textContent = sirenEnabled ? 'Siren: ON' : 'Siren: OFF';
-      e.target.classList.toggle('active', sirenEnabled);
-    };
+  // --- Independent Wicket & Crease Locks ---
+  function updateLockBadges() {
+    const wb = document.getElementById('wktBadge');
+    wb.textContent = wicketLocked ? 'Wicket: LOCKED' : 'Wicket: Unlocked';
+    wb.className = `badge ${wicketLocked ? 'ok' : ''}`;
+    const cb = document.getElementById('crsBadge');
+    cb.textContent = creaseLocked ? 'Crease: LOCKED' : 'Crease: Unlocked';
+    cb.className = `badge ${creaseLocked ? 'ok' : 'blue'}`;
+  }
+  document.getElementById('btnEditWkt').onclick = () => {
+    editTool = 'wicket';
+    document.getElementById('btnEditWkt').classList.add('active');
+    document.getElementById('btnEditCrs').classList.remove('active');
+  };
+  document.getElementById('btnEditCrs').onclick = () => {
+    editTool = 'crease';
+    document.getElementById('btnEditCrs').classList.add('active');
+    document.getElementById('btnEditWkt').classList.remove('active');
+  };
+  document.getElementById('btnLockWkt').onclick = (e) => {
+    wicketLocked = !wicketLocked;
+    e.target.textContent = wicketLocked ? 'Unlock Wicket' : 'Lock Wicket';
+    e.target.classList.toggle('active', wicketLocked);
+    updateLockBadges();
+  };
+  document.getElementById('btnLockCrs').onclick = (e) => {
+    creaseLocked = !creaseLocked;
+    e.target.textContent = creaseLocked ? 'Unlock Crease' : 'Lock Crease';
+    e.target.classList.toggle('active', creaseLocked);
+    updateLockBadges();
+  };
+  document.getElementById('btnLbwMode').onclick = (e) => {
+    lbwMode = !lbwMode;
+    e.target.textContent = lbwMode ? 'LBW: ON' : 'LBW: OFF';
+    e.target.classList.toggle('active', lbwMode);
+  };
+  document.getElementById('btnSiren').onclick = (e) => {
+    sirenEnabled = !sirenEnabled;
+    e.target.textContent = sirenEnabled ? 'Siren: ON' : 'Siren: OFF';
+    e.target.classList.toggle('active', sirenEnabled);
+  };
 
-    document.getElementById('btnSetWicket').onclick = () => {
-      editTool = 'wicket';
-      document.getElementById('btnSetWicket').classList.add('active');
-      document.getElementById('btnSetLine').classList.remove('active');
-      document.getElementById('toolStatus').textContent = locked ? 'LOCKED' : 'Mode: Set Wicket';
-    };
-    document.getElementById('btnSetLine').onclick = () => {
-      editTool = 'line';
-      document.getElementById('btnSetLine').classList.add('active');
-      document.getElementById('btnSetWicket').classList.remove('active');
-      document.getElementById('toolStatus').textContent = locked ? 'LOCKED' : 'Mode: Drag Crease Line';
-    };
-    document.getElementById('btnLock').onclick = (e) => {
-      locked = !locked;
-      e.target.classList.toggle('active', locked);
-      document.getElementById('toolStatus').textContent = locked ? 'LOCKED' : (editTool === 'line' ? 'Mode: Drag Crease Line' : 'Mode: Set Wicket');
-    };
-    document.getElementById('btnLbwMode').onclick = (e) => {
-      lbwMode = !lbwMode;
-      e.target.classList.toggle('active', lbwMode);
-      document.getElementById('lbwModeBadge').textContent = lbwMode ? 'LBW: ON' : 'LBW: OFF';
-    };
+  overlay.addEventListener('pointerdown', (e) => {
+    const r = overlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (editTool === 'crease') { if (!creaseLocked) { creaseX = x; dragging = true; } }
+    else { if (!wicketLocked) { dragStart = { x, y }; dragging = true; } }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const r = overlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (editTool === 'crease' && !creaseLocked) creaseX = x;
+    else if (editTool === 'wicket' && !wicketLocked) {
+      zone = { x: Math.min(dragStart.x, x), y: Math.min(dragStart.y, y), w: Math.max(0.06, Math.abs(x - dragStart.x)), h: Math.max(0.06, Math.abs(y - dragStart.y)) };
+    }
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
 
-    overlay.addEventListener('pointerdown', (e) => {
-      if (locked) return;
-      const r = overlay.getBoundingClientRect();
-      const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-      const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-      if (editTool === 'line') creaseX = x; else dragStart = { x, y };
-      dragging = true;
+  // --- Siren & Verdict ---
+  function playSiren() {
+    if (!sirenEnabled) return;
+    try {
+      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sawtooth';
+      const t = ctx.currentTime;
+      osc.frequency.setValueAtTime(520, t);
+      osc.frequency.linearRampToValueAtTime(980, t + 0.28);
+      osc.frequency.linearRampToValueAtTime(520, t + 0.56);
+      osc.frequency.linearRampToValueAtTime(980, t + 0.85);
+      g.gain.setValueAtTime(0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.96);
+    } catch {}
+  }
+
+  let peer = null, dataConns = [];
+  function showVerdict(title, sub = '', cls = '', fromRemote = false) {
+    const el = document.getElementById('verdictBox');
+    el.innerHTML = `${title}<small>${sub}</small>`;
+    el.className = `verdict ${cls}`;
+    el.style.display = 'block';
+    clearTimeout(showVerdict._t);
+    showVerdict._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+    if (cls === 'out') playSiren();
+    if (!fromRemote) dataConns.forEach(c => { if (c?.open) c.send({ type: 'verdict', title, sub, cls }); });
+  }
+
+  function setLbw(p, i, w, pc = '', ic = '', wc = '', label = '') {
+    document.getElementById('boxPitch').className = `lbw-box ${pc}`;
+    document.getElementById('boxImpact').className = `lbw-box ${ic}`;
+    document.getElementById('boxWicket').className = `lbw-box ${wc}`;
+    document.getElementById('valPitch').textContent = p;
+    document.getElementById('valImpact').textContent = i;
+    document.getElementById('valWicket').textContent = w;
+    if (label) document.getElementById('decisionLabel').textContent = label;
+  }
+
+  // --- Replay ---
+  function activeFrames() { return isFrozen ? frozenFrames : liveFrames; }
+  function drawReplay() {
+    const frames = activeFrames();
+    if (!frames.length) return;
+    replayIdx = Math.max(0, Math.min(frames.length - 1, replayIdx));
+    const f = frames[replayIdx];
+    replayCanvas.width = replayCanvas.clientWidth || 320;
+    replayCanvas.height = replayCanvas.clientHeight || 165;
+    const cw = replayCanvas.width, ch = replayCanvas.height;
+    const sx = Math.max(0, Math.min(f.canvas.width - f.canvas.width / zoomLevel, (zone.x + zone.w / 2 - 0.5 / zoomLevel) * f.canvas.width));
+    const sy = Math.max(0, Math.min(f.canvas.height - f.canvas.height / zoomLevel, (zone.y + zone.h / 2 - 0.5 / zoomLevel) * f.canvas.height));
+    const sw = f.canvas.width / zoomLevel, sh = f.canvas.height / zoomLevel;
+    rctx.drawImage(f.canvas, sx, sy, sw, sh, 0, 0, cw, ch);
+    const lx = ((creaseX * f.canvas.width - sx) / sw) * cw;
+    rctx.strokeStyle = '#38bdf8'; rctx.lineWidth = 2;
+    rctx.beginPath(); rctx.moveTo(lx, 0); rctx.lineTo(lx, ch); rctx.stroke();
+    rctx.fillStyle = f.hit ? 'rgba(255,71,87,0.9)' : 'rgba(7,11,18,0.8)';
+    rctx.fillRect(6, 6, f.hit ? 96 : 64, 20);
+    rctx.fillStyle = '#fff'; rctx.font = 'bold 11px system-ui';
+    rctx.fillText(f.hit ? 'HIT FRAME' : `${(replayIdx * CAPTURE_MS / 1000).toFixed(1)}s`, 12, 20);
+    scrubber.max = frames.length - 1; scrubber.value = replayIdx;
+  }
+  function stopSlow() { if (slowTimer) { clearInterval(slowTimer); slowTimer = null; } document.getElementById('btnPlaySlow').textContent = 'Play 0.3x'; }
+  document.getElementById('btnDrs').onclick = () => {
+    stopSlow();
+    if (!liveFrames.length) return showVerdict('START CAM FIRST', '', 'review');
+    frozenFrames = [...liveFrames]; isFrozen = true;
+    const hitPos = frozenFrames.map(f => f.hit).lastIndexOf(true);
+    replayIdx = hitPos >= 0 ? Math.max(0, hitPos - 6) : Math.max(0, frozenFrames.length - 36);
+    showVerdict('DRS APPEAL', 'Pre-appeal clip frozen', 'review'); drawReplay();
+  };
+  document.getElementById('btnLive').onclick = () => { stopSlow(); isFrozen = false; };
+  scrubber.oninput = () => { stopSlow(); replayIdx = Number(scrubber.value); drawReplay(); };
+  document.getElementById('btnPrev').onclick = () => { stopSlow(); replayIdx--; drawReplay(); };
+  document.getElementById('btnNext').onclick = () => { stopSlow(); replayIdx++; drawReplay(); };
+  document.getElementById('btnJumpHit').onclick = () => {
+    stopSlow();
+    const hitPos = activeFrames().map(f => f.hit).lastIndexOf(true);
+    if (hitPos >= 0) { replayIdx = hitPos; drawReplay(); } else showVerdict('NO HIT FOUND', '', 'review');
+  };
+  document.getElementById('btnZoom').onclick = (e) => { zoomLevel = zoomLevel === 1 ? 2 : zoomLevel === 2 ? 3 : 1; e.target.textContent = `Zoom: ${zoomLevel}x`; drawReplay(); };
+  document.getElementById('btnPlaySlow').onclick = (e) => {
+    if (slowTimer) return stopSlow();
+    const frames = activeFrames(); if (!frames.length) return;
+    e.target.textContent = 'Pause';
+    slowTimer = setInterval(() => { replayIdx = replayIdx >= frames.length - 1 ? 0 : replayIdx + 1; drawReplay(); }, 220);
+  };
+
+  // --- PeerJS 2nd Phone ---
+  async function loadPeer(id) {
+    if (!window.Peer) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+        s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      });
+    }
+    if (peer) { try { peer.destroy(); } catch {} }
+    peer = id ? new window.Peer(id) : new window.Peer();
+    peer.on('connection', c => wireConn(c));
+    peer.on('call', call => {
+      call.answer(stream || undefined);
+      call.on('stream', rs => { remoteVideo.srcObject = rs; });
     });
-    window.addEventListener('pointermove', (e) => {
-      if (!dragging || locked) return;
-      const r = overlay.getBoundingClientRect();
-      const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-      const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-      if (editTool === 'line') creaseX = x;
-      else {
-        zone = {
-          x: Math.min(dragStart.x, x),
-          y: Math.min(dragStart.y, y),
-          w: Math.max(0.06, Math.abs(x - dragStart.x)),
-          h: Math.max(0.06, Math.abs(y - dragStart.y))
-        };
+  }
+  function wireConn(c) {
+    dataConns.push(c);
+    c.on('open', () => { document.getElementById('peerState').textContent = 'Synced'; });
+    c.on('data', d => { if (d?.type === 'verdict') showVerdict(d.title, d.sub || '2nd Cam', d.cls || '', true); });
+  }
+  document.getElementById('btnHost').onclick = async () => {
+    const room = document.getElementById('roomInput').value.trim();
+    if (!room) return alert('Room ID likhein');
+    await loadPeer(room);
+    document.getElementById('peerState').textContent = `Host: ${room}`;
+  };
+  document.getElementById('btnJoin').onclick = async () => {
+    const room = document.getElementById('roomInput').value.trim();
+    if (!room) return alert('Room ID likhein');
+    await loadPeer();
+    peer.on('open', () => {
+      wireConn(peer.connect(room));
+      if (stream) {
+        const call = peer.call(room, stream);
+        call.on('stream', rs => { remoteVideo.srcObject = rs; });
       }
+      document.getElementById('peerState').textContent = `Joined: ${room}`;
     });
-    window.addEventListener('pointerup', () => { dragging = false; });
+  };
 
-    function checkRunOutAuto(frame, prev) {
-      if (!prev) return false;
-      const cx = Math.floor(creaseX * workCanvas.width);
-      let outsideMotion = 0, outCount = 0;
-      for (let y = 10; y < workCanvas.height - 10; y += 3) {
-        for (let x = 0; x < cx; x += 3) {
-          const i = (y * workCanvas.width + x) * 4;
-          const d = Math.abs(frame.data[i] - prev.data[i]) +
-                    Math.abs(frame.data[i+1] - prev.data[i+1]) +
-                    Math.abs(frame.data[i+2] - prev.data[i+2]);
-          if (d > 80) outsideMotion++;
-          outCount++;
-        }
-      }
-      return outCount ? (outsideMotion / outCount) > 0.08 : false;
-    }
+  // --- Main Render & Motion Loop ---
+  function loop() {
+    overlay.width = overlay.clientWidth || 640;
+    overlay.height = overlay.clientHeight || 360;
+    octx.clearRect(0, 0, overlay.width, overlay.height);
 
-    document.getElementById('btnRunOutCheck').onclick = () => {
-      if (!liveFrames.length) return showVerdict('START CAM FIRST', '', 'review');
-      const isShort = Math.random() < 0.5;
-      triggerDRS('RUN-OUT CHECK');
-      if (isShort) {
-        setLbwPanel('LINE SET', 'SHORT', 'HITTING', 'red', 'red', 'red', 'RUN OUT');
-        showVerdict('RUN OUT!', 'Batsman crease se bahar', 'out');
-      } else {
-        setLbwPanel('LINE SET', 'INSIDE', 'SAFE', '', '', '', 'NOT OUT');
-        showVerdict('NOT OUT', 'Bat crease ke andar hai', 'safe');
-      }
-    };
+    if (video.readyState >= 2) {
+      wctx.drawImage(video, 0, 0, workCanvas.width, workCanvas.height);
+      const frame = wctx.getImageData(0, 0, workCanvas.width, workCanvas.height);
+      let diffSum = 0, count = 0, hxSum = 0, hySum = 0, hPts = 0;
+      const zx0 = Math.floor(zone.x * workCanvas.width), zy0 = Math.floor(zone.y * workCanvas.height);
+      const zx1 = Math.min(workCanvas.width, Math.floor((zone.x + zone.w) * workCanvas.width));
+      const zy1 = Math.min(workCanvas.height, Math.floor((zone.y + zone.h) * workCanvas.height));
 
-    function evaluateAutoLBW(hitCenterX, hitCenterY) {
-      const zCenterX = zone.x + zone.w / 2;
-      const inLineX = hitCenterX >= zone.x && hitCenterX <= zone.x + zone.w;
-      const closeToCenter = Math.abs(hitCenterX - zCenterX) <= zone.w * 0.35;
-      const goodHeight = hitCenterY >= zone.y + zone.h * 0.15 && hitCenterY <= zone.y + zone.h;
-
-      if (inLineX && closeToCenter && goodHeight) {
-        setLbwPanel('IN LINE', 'IN LINE', 'HITTING', 'red', 'red', 'red', 'LBW: OUT');
-        showVerdict('OUT (LBW)!', 'Ball hitting stumps line', 'out');
-      } else if (inLineX && goodHeight) {
-        setLbwPanel('IN LINE', 'IN LINE', "UMPIRE'S CALL", 'red', 'red', 'amber', "UMPIRE'S CALL");
-        showVerdict("UMPIRE'S CALL", 'Clip marginally hitting', 'review');
-      } else {
-        setLbwPanel('OUTSIDE', 'MISSING', 'MISSING', '', '', '', 'NOT OUT');
-        showVerdict('NOT OUT', 'Missing stumps line', 'safe');
-      }
-    }
-
-    function activeFrames() { return isDrsFrozen ? frozenFrames : liveFrames; }
-
-    function drawReplay() {
-      const frames = activeFrames();
-      if (!frames.length) return;
-      replayIdx = Math.max(0, Math.min(frames.length - 1, replayIdx));
-      const f = frames[replayIdx];
-
-      replayCanvas.width = replayCanvas.clientWidth || 320;
-      replayCanvas.height = replayCanvas.clientHeight || 155;
-      const cw = replayCanvas.width, ch = replayCanvas.height;
-      rctx.clearRect(0, 0, cw, ch);
-
-      const sx = Math.max(0, (zone.x + zone.w / 2 - 0.5 / zoomLevel) * f.canvas.width);
-      const sy = Math.max(0, (zone.y + zone.h / 2 - 0.5 / zoomLevel) * f.canvas.height);
-      const sw = f.canvas.width / zoomLevel;
-      const sh = f.canvas.height / zoomLevel;
-      const csx = Math.min(sx, f.canvas.width - sw);
-      const csy = Math.min(sy, f.canvas.height - sh);
-      rctx.drawImage(f.canvas, csx, csy, sw, sh, 0, 0, cw, ch);
-
-      rctx.strokeStyle = '#38bdf8';
-      rctx.lineWidth = 2;
-      const lx = ((creaseX * f.canvas.width - csx) / sw) * cw;
-      rctx.beginPath(); rctx.moveTo(lx, 0); rctx.lineTo(lx, ch); rctx.stroke();
-
-      rctx.fillStyle = f.hit ? 'rgba(255,71,87,0.9)' : 'rgba(6,9,14,0.75)';
-      rctx.fillRect(6, 6, f.hit ? 105 : 70, 20);
-      rctx.fillStyle = '#fff';
-      rctx.font = 'bold 11px system-ui';
-      rctx.fillText(f.hit ? 'HIT DETECTED' : `${(replayIdx * CAPTURE_MS / 1000).toFixed(1)}s`, 12, 20);
-
-      scrubber.max = frames.length - 1;
-      scrubber.value = replayIdx;
-    }
-
-    function stopSlowPlay() {
-      if (slowTimer) { clearInterval(slowTimer); slowTimer = null; }
-      document.getElementById('btnPlaySlow').textContent = 'Play 0.3x';
-    }
-
-    function triggerDRS(label = 'DRS APPEAL') {
-      stopSlowPlay();
-      if (!liveFrames.length) { showVerdict('START CAM FIRST', '', 'review'); return; }
-      frozenFrames = [...liveFrames];
-      isDrsFrozen = true;
-      const hitPos = frozenFrames.map(f => f.hit).lastIndexOf(true);
-      replayIdx = hitPos >= 0 ? Math.max(0, hitPos - 6) : Math.max(0, frozenFrames.length - 36);
-      showVerdict(label, 'Pre-appeal clip frozen', 'review');
-      drawReplay();
-    }
-
-    document.getElementById('btnDrs').onclick = () => triggerDRS('DRS APPEAL');
-    document.getElementById('btnClearDrs').onclick = () => { stopSlowPlay(); isDrsFrozen = false; };
-
-    scrubber.addEventListener('input', () => { stopSlowPlay(); replayIdx = Number(scrubber.value); drawReplay(); });
-    document.getElementById('btnPrevFrame').onclick = () => { stopSlowPlay(); replayIdx--; drawReplay(); };
-    document.getElementById('btnNextFrame').onclick = () => { stopSlowPlay(); replayIdx++; drawReplay(); };
-    document.getElementById('btnJumpHit').onclick = () => {
-      stopSlowPlay();
-      const hitPos = activeFrames().map(f => f.hit).lastIndexOf(true);
-      if (hitPos >= 0) { replayIdx = hitPos; drawReplay(); }
-      else showVerdict('NO HIT IN CLIP', '', 'review');
-    };
-    document.getElementById('btnZoom').onclick = (e) => {
-      zoomLevel = zoomLevel === 1 ? 2 : zoomLevel === 2 ? 3 : 1;
-      e.target.textContent = `Zoom: ${zoomLevel}x`;
-      drawReplay();
-    };
-    document.getElementById('btnPlaySlow').onclick = (e) => {
-      if (slowTimer) { stopSlowPlay(); return; }
-      const frames = activeFrames();
-      if (!frames.length) return;
-      e.target.textContent = 'Pause';
-      slowTimer = setInterval(() => {
-        replayIdx = replayIdx >= frames.length - 1 ? 0 : replayIdx + 1;
-        drawReplay();
-      }, 220);
-    };
-
-    function addBall(runs, label) {
-      if (label === 'W') {
-        score.wkts += 1;
-        const striker = score.players[score.striker];
-        if (striker) striker.out = true;
-      } else {
-        score.runs += runs;
-      }
-      score.balls += 1;
-      score.log.push(label);
-      renderScore();
-      if (label === 'W') {
-        const who = score.players[score.striker]?.name || 'Batsman';
-        showVerdict('OUT!', `${who} dismissed`, 'out');
-      }
-    }
-    document.getElementById('btnDot').onclick = () => addBall(0, '0');
-    document.getElementById('btnRun1').onclick = () => addBall(1, '1');
-    document.getElementById('btnRun2').onclick = () => addBall(2, '2');
-    document.getElementById('btnRun4').onclick = () => addBall(4, '4');
-    document.getElementById('btnRun6').onclick = () => addBall(6, '6');
-    document.getElementById('btnWicket').onclick = () => addBall(0, 'W');
-    document.getElementById('btnResetScore').onclick = () => {
-      score = { runs: 0, wkts: 0, balls: 0, log: [], players: [], striker: -1 };
-      renderScore();
-    };
-
-    // PeerJS 2nd-Phone Camera + Verdict Sync
-    async function ensurePeer(id = undefined) {
-      if (!window.Peer) {
-        await new Promise((res, rej) => {
-          const s = document.createElement('script');
-          s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-          s.onload = res; s.onerror = rej;
-          document.head.appendChild(s);
-        });
-      }
-      if (peer) { try { peer.destroy(); } catch {} }
-      peer = id ? new window.Peer(id) : new window.Peer();
-      peer.on('connection', conn => wireDataConn(conn));
-      peer.on('call', call => {
-        call.answer(stream || undefined);
-        call.on('stream', remoteStream => { remoteVideo.srcObject = remoteStream; });
-      });
-    }
-
-    function wireDataConn(conn) {
-      dataConns.push(conn);
-      conn.on('open', () => {
-        document.getElementById('peerState').textContent = 'Synced';
-        document.getElementById('syncBadge').textContent = 'Sync: ON';
-      });
-      conn.on('data', data => {
-        if (data && data.type === 'verdict') {
-          showVerdict(data.title, data.sub || 'Synced from 2nd phone', data.cls || '', true);
-        }
-      });
-    }
-
-    document.getElementById('btnHostCam').onclick = async () => {
-      const room = document.getElementById('roomInput').value.trim();
-      if (!room) return alert('Room ID likhein');
-      const localStream = stream || await startCam().catch(() => null);
-      await ensurePeer(room);
-      document.getElementById('peerState').textContent = `Hosting: ${room}`;
-      document.getElementById('syncBadge').textContent = `Host: ${room}`;
-      if (localStream) peer.on('call', call => { call.answer(localStream); });
-    };
-
-    document.getElementById('btnJoinCam').onclick = async () => {
-      const room = document.getElementById('roomInput').value.trim();
-      if (!room) return alert('Room ID likhein');
-      const localStream = stream || await startCam().catch(() => null);
-      await ensurePeer();
-      peer.on('open', () => {
-        const conn = peer.connect(room);
-        wireDataConn(conn);
-        if (localStream) {
-          const call = peer.call(room, localStream);
-          call.on('stream', remoteStream => { remoteVideo.srcObject = remoteStream; });
-        }
-        document.getElementById('peerState').textContent = `Joined: ${room}`;
-      });
-    };
-
-    // Main loop
-    async function loop() {
-      overlay.width = overlay.clientWidth || 640;
-      overlay.height = overlay.clientHeight || 360;
-      octx.clearRect(0, 0, overlay.width, overlay.height);
-
-      if (video.readyState >= 2) {
-        wctx.drawImage(video, 0, 0, workCanvas.width, workCanvas.height);
-        const frame = wctx.getImageData(0, 0, workCanvas.width, workCanvas.height);
-
-        let diffSum = 0, count = 0, hitSumX = 0, hitSumY = 0, hitPts = 0;
-        const zx0 = Math.floor(zone.x * workCanvas.width);
-        const zy0 = Math.floor(zone.y * workCanvas.height);
-        const zx1 = Math.min(workCanvas.width, Math.floor((zone.x + zone.w) * workCanvas.width));
-        const zy1 = Math.min(workCanvas.height, Math.floor((zone.y + zone.h) * workCanvas.height));
-
-        if (prevFrame) {
-          for (let y = zy0; y < zy1; y += 2) {
-            for (let x = zx0; x < zx1; x += 2) {
-              const i = (y * workCanvas.width + x) * 4;
-              const d = Math.abs(frame.data[i] - prevFrame.data[i]) +
-                        Math.abs(frame.data[i+1] - prevFrame.data[i+1]) +
-                        Math.abs(frame.data[i+2] - prevFrame.data[i+2]);
-              if (d > 85) { diffSum += d; hitSumX += x; hitSumY += y; hitPts++; }
-              count++;
-            }
+      if (prevFrame) {
+        for (let y = zy0; y < zy1; y += 2) {
+          for (let x = zx0; x < zx1; x += 2) {
+            const i = (y * workCanvas.width + x) * 4;
+            const d = Math.abs(frame.data[i] - prevFrame.data[i]) + Math.abs(frame.data[i+1] - prevFrame.data[i+1]) + Math.abs(frame.data[i+2] - prevFrame.data[i+2]);
+            if (d > 85) { diffSum += d; hxSum += x; hySum += y; hPts++; }
+            count++;
           }
         }
+      }
+      const motion = count ? Math.min(100, diffSum / (count * 24)) : 0;
+      document.getElementById('motionBar').style.width = `${motion}%`;
+      let hitNow = false;
+      if (motion > Number(document.getElementById('sensSlider').value) && Date.now() - lastHitTime > 1400) {
+        lastHitTime = Date.now(); hitNow = true;
+        document.getElementById('hitText').textContent = 'HIT!';
+        setTimeout(() => { document.getElementById('hitText').textContent = 'Idle'; }, 900);
+        if (lbwMode) {
+          const hx = hPts ? (hxSum / hPts) / workCanvas.width : zone.x + zone.w / 2;
+          const inCenter = Math.abs(hx - (zone.x + zone.w / 2)) <= zone.w * 0.35;
+          if (inCenter) { setLbw('IN LINE', 'IN LINE', 'HITTING', 'red', 'red', 'red', 'LBW: OUT'); showVerdict('OUT (LBW)!', 'Hitting stumps line', 'out'); }
+          else { setLbw('IN LINE', 'IN LINE', "UMPIRE'S CALL", 'red', 'red', 'amber', "UMPIRE'S CALL"); showVerdict("UMPIRE'S CALL", 'Check replay', 'review'); }
+        } else {
+          setLbw('LINE SET', 'IMPACT', 'CHECK', '', 'amber', '', 'HIT DETECTED');
+          showVerdict('IMPACT / HIT', 'Check DRS replay', 'review');
+        }
+      }
+      prevFrame = frame;
 
-        const scoreMotion = count ? Math.min(100, (diffSum / (count * 24))) : 0;
-        document.getElementById('motionBar').style.width = `${scoreMotion}%`;
-        const threshold = Number(document.getElementById('sensSlider').value);
-        let isHitNow = false;
+      const now = performance.now();
+      if (now - lastCapture >= CAPTURE_MS) {
+        lastCapture = now;
+        const snap = document.createElement('canvas'); snap.width = 480; snap.height = 270;
+        snap.getContext('2d').drawImage(video, 0, 0, snap.width, snap.height);
+        liveFrames.push({ canvas: snap, hit: hitNow });
+        if (liveFrames.length > MAX_FRAMES) liveFrames.shift();
+        document.getElementById('bufBadge').textContent = `Buffer: ${(liveFrames.length * CAPTURE_MS / 1000).toFixed(1)}s`;
+        if (!isFrozen) { replayIdx = liveFrames.length - 1; drawReplay(); }
+      }
+    }
 
-        if (scoreMotion > threshold && Date.now() - lastHitTime > 1400) {
-          lastHitTime = Date.now();
-          isHitNow = true;
-          beepHit();
-          document.getElementById('hitAlertText').textContent = 'HIT!';
-          setTimeout(() => { document.getElementById('hitAlertText').textContent = 'Idle'; }, 1000);
+    // Draw Crease Line
+    const lx = creaseX * overlay.width;
+    octx.setLineDash([8, 6]); octx.strokeStyle = creaseLocked ? '#00e0a4' : '#38bdf8'; octx.lineWidth = 3;
+    octx.beginPath(); octx.moveTo(lx, 0); octx.lineTo(lx, overlay.height); octx.stroke(); octx.setLineDash([]);
+    octx.fillStyle = creaseLocked ? '#00e0a4' : '#38bdf8'; octx.font = 'bold 11px system-ui';
+    octx.fillText(creaseLocked ? 'CREASE LOCKED' : 'CREASE LINE', Math.max(6, lx - 38), overlay.height - 10);
 
-          const hx = hitPts ? (hitSumX / hitPts) / workCanvas.width : zone.x + zone.w / 2;
-          const hy = hitPts ? (hitSumY / hitPts) / workCanvas.height : zone.y + zone.h / 2;
+    // Draw Wicket Zone
+    const rx = zone.x * overlay.width, ry = zone.y * overlay.height, rw = zone.w * overlay.width, rh = zone.h * overlay.height;
+    octx.lineWidth = 3; octx.strokeStyle = wicketLocked ? '#00e0a4' : '#ffb020';
+    octx.strokeRect(rx, ry, rw, rh);
+    octx.fillStyle = wicketLocked ? 'rgba(0,224,164,0.12)' : 'rgba(255,176,32,0.12)';
+    octx.fillRect(rx, ry, rw, rh);
+    octx.fillStyle = wicketLocked ? '#00e0a4' : '#ffb020';
+    octx.fillText(wicketLocked ? 'WICKET LOCKED' : 'WICKET ZONE', rx + 6, Math.max(14, ry - 6));
 
-          if (lbwMode) {
-            evaluateAutoLBW(hx, hy);
-          } else {
-            const shortOfCrease = checkRunOutAuto(frame, prevFrame);
-            if (shortOfCrease) {
-              setLbwPanel('LINE SET', 'OUTSIDE', 'HIT', 'red', 'red', 'red', 'AUTO: OUT');
-              showVerdict('OUT!', 'Wicket hit + Crease ke bahar', 'out');
-            } else {
-              setLbwPanel('IN LINE', 'HIT', 'SAFE', '', 'amber', '', 'IMPACT DETECTED');
-              showVerdict('IMPACT / HIT', 'Replay mein check karein', 'review');
-            }
+    // Snicko
+    snickoCanvas.width = snickoCanvas.clientWidth || 300; snickoCanvas.height = snickoCanvas.clientHeight || 70;
+    sctx.clearRect(0, 0, snickoCanvas.width, snickoCanvas.height);
+    sctx.strokeStyle = micEnabled ? '#00e0a4' : '#334155'; sctx.lineWidth = 2; sctx.beginPath();
+    const mid = snickoCanvas.height / 2;
+    if (micEnabled && analyser && micData) {
+      analyser.getByteTimeDomainData(micData);
+      for (let i = 0; i < micData.length; i++) {
+        const x = (i / (micData.length - 1)) * snickoCanvas.width;
+        let d = (micData[i] - 128) / 128; if (Math.abs(d) < 0.08) d = 0;
+        if (i === 0) sctx.moveTo(x, mid + d * mid * 1.4); else sctx.lineTo(x, mid + d * mid * 1.4);
+      }
+    } else { sctx.moveTo(0, mid); sctx.lineTo(snickoCanvas.width, mid); }
+    sctx.stroke();
+
+    requestAnimationFrame(loop);
+  }
+  loop();
+</script>
+</body>
+</html>
+
+<head><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SmartDRS Pro</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --card: #101724;
+      --card-2: #162033;
+      --border: #25344f;
+      --text: #f1f5ff;
+      --muted: #8fa3c0;
+      --accent: #00e0a4;
+      --danger: #ff4757;
+      --warn: #ffb020;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100dvh;
+    }
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding-bottom: 24px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(16, 23, 36, 0.96);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 54dvh;
+      background: #04060a;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+      touch-action: none;
+    }
+    video#video, canvas#overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .cam-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 13px;
+      gap: 8px;
+      z-index: 1;
+      text-align: center;
+      padding: 16px;
+    }
+    .hud {
+      position: absolute;
+      top: 8px; left: 8px; right: 8px;
+      z-index: 4;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .badge {
+      background: rgba(7, 11, 18, 0.85);
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge.ok { border-color: var(--accent); color: var(--accent); }
+    .badge.rec { border-color: var(--danger); color: #ff8b94; }
+    .badge.blue { border-color: var(--blue); color: #bae6fd; }
+    .verdict {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      background: rgba(7, 11, 18, 0.96);
+      border: 2px solid var(--accent);
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-size: 21px;
+      font-weight: 800;
+      display: none;
+      text-align: center;
+      min-width: 220px;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.7);
+    }
+    .verdict small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+    .verdict.out { border-color: var(--danger); color: var(--danger); }
+    .verdict.review { border-color: var(--warn); color: var(--warn); }
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 6px;
+      padding: 10px 12px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    button, input, select {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #041610; border-color: transparent; }
+    button.danger { background: var(--danger); color: #fff; border-color: transparent; }
+    button.warn { background: var(--warn); color: #1b1200; border-color: transparent; }
+    button.blue { background: var(--blue); color: #031520; border-color: transparent; }
+    button.active { outline: 2px solid var(--accent); background: #1e3345; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+      padding: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .card h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .grow { flex: 1; min-width: 120px; }
+    canvas.replay { width: 100%; height: 165px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); }
+    canvas.snicko { width: 100%; height: 70px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); }
+    video.remote { width: 100%; height: 150px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); object-fit: cover; }
+    .meter { height: 8px; background: #05080e; border-radius: 999px; overflow: hidden; }
+    .meter > i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 70ms linear; }
+    input[type="range"] { padding: 0; width: 100%; accent-color: var(--accent); }
+    .lbw-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .lbw-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 6px;
+      text-align: center;
+      font-size: 10.5px;
+    }
+    .lbw-box b { display: block; font-size: 12px; margin-top: 2px; color: var(--accent); }
+    .lbw-box.red { border-color: var(--danger); }
+    .lbw-box.red b { color: var(--danger); }
+    .lbw-box.amber { border-color: var(--warn); }
+    .lbw-box.amber b { color: var(--warn); }
+    .timeline { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
+    .chip {
+      min-width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      background: var(--card-2); border: 1px solid var(--border);
+    }
+    .chip.W { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .chip.B4 { background: var(--blue); border-color: var(--blue); color: #031520; }
+    .chip.B6 { background: var(--accent); border-color: var(--accent); color: #041610; }
+    .muted { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    /* Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 5, 9, 0.86);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header>
+    <div class="brand"><span class="dot" id="recDot" style="display:none;"></span> SmartDRS Pro</div>
+    <div class="header-right">
+      <div class="pill" id="scorePill">0/0 (0.0 ov)</div>
+      <div class="pill" id="userPill">Guest</div>
+      <button id="btnOpenAuth">Login / Admin</button>
+    </div>
+  </header>
+
+  <div class="stage-wrap">
+    <div class="cam-placeholder" id="camPlaceholder">
+      <b>Camera Ready</b>
+      <span>Start Cam dabayein (HTTPS ya localhost par permission allow karein).</span>
+    </div>
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div class="hud">
+      <div class="badge" id="wktBadge">Wicket: Unlocked</div>
+      <div class="badge blue" id="crsBadge">Crease: Unlocked</div>
+      <div class="badge rec" id="bufBadge">Buffer: 0.0s</div>
+    </div>
+    <div class="verdict" id="verdictBox">OUT<small>Auto Decision</small></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="primary" id="btnCam">Start Cam</button>
+    <button id="btnFlipCam">Flip Cam</button>
+    <button id="btnEditWkt" class="active">Edit Wicket</button>
+    <button id="btnLockWkt">Lock Wicket</button>
+    <button id="btnEditCrs">Edit Crease</button>
+    <button id="btnLockCrs">Lock Crease</button>
+    <button id="btnLbwMode">LBW: OFF</button>
+    <button id="btnMic">Mic: OFF</button>
+    <button id="btnSiren" class="active">Siren: ON</button>
+    <button class="danger" id="btnDrs">DRS Appeal</button>
+  </div>
+
+  <div class="grid">
+    <!-- Replay & Decision Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>TV Umpire Replay (12s)</h3>
+        <span class="muted" id="decisionLabel">Waiting...</span>
+      </div>
+      <div class="lbw-grid">
+        <div class="lbw-box" id="boxPitch">PITCHING<b id="valPitch">-</b></div>
+        <div class="lbw-box" id="boxImpact">IMPACT<b id="valImpact">-</b></div>
+        <div class="lbw-box" id="boxWicket">WICKETS<b id="valWicket">-</b></div>
+      </div>
+      <canvas class="replay" id="replayCanvas"></canvas>
+      <input type="range" id="scrubber" min="0" max="0" value="0" />
+      <div class="row">
+        <button id="btnPlaySlow">Play 0.3x</button>
+        <button id="btnPrev">-1F</button>
+        <button id="btnNext">+1F</button>
+        <button id="btnJumpHit" class="warn">Jump Hit</button>
+        <button id="btnZoom">Zoom: 1x</button>
+        <button id="btnLive">Live</button>
+      </div>
+    </div>
+
+    <!-- Scorecard & Snicko Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Snicko &amp; Live Scorecard</h3>
+        <span class="muted" id="hitText">Idle</span>
+      </div>
+      <div class="meter"><i id="motionBar"></i></div>
+      <canvas class="snicko" id="snickoCanvas"></canvas>
+      <div class="row">
+        <span class="muted">Sensitivity</span>
+        <input type="range" id="sensSlider" min="15" max="70" value="30" class="grow" />
+      </div>
+      <div class="row">
+        <button id="btn0">0</button>
+        <button id="btn1">+1</button>
+        <button id="btn2">+2</button>
+        <button id="btn4">+4</button>
+        <button id="btn6">+6</button>
+        <button id="btnOut" class="danger">OUT</button>
+        <button id="btnSaveMatch" class="primary">Save Match</button>
+        <button id="btnReset">Reset</button>
+      </div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+
+    <!-- 2nd Phone Sync Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>2nd Phone Live Cam Sync</h3>
+        <span class="muted" id="peerState">Offline</span>
+      </div>
+      <video class="remote" id="remoteVideo" playsinline autoplay></video>
+      <div class="row">
+        <input id="roomInput" class="grow" placeholder="Room ID (e.g. match-101)" />
+        <button id="btnHost" class="blue">Host</button>
+        <button id="btnJoin">Join</button>
+      </div>
+      <div class="muted">Dono phone mein same Room ID daalein. OUT / NOT OUT verdict aur siren dono phone par sync honge.</div>
+    </div>
+
+    <!-- Player Match History Summary Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Saved Match History</h3>
+        <span class="muted" id="histUserLabel">Login karke dekhein</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Date</th><th>Player</th><th>Runs</th><th>Outs</th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Auth / Admin Modal -->
+<div class="modal-bg" id="authModal">
+  <div class="modal">
+    <div class="card-head">
+      <h3>Account Login &amp; Admin Panel</h3>
+      <button id="btnCloseAuth">Close</button>
+    </div>
+    <div class="muted">Default Admin: <b>admin</b> / <b>1234</b></div>
+    <div class="row">
+      <input id="loginUser" class="grow" placeholder="Username" />
+      <input id="loginPass" type="password" class="grow" placeholder="Password" />
+      <button id="btnLogin" class="primary">Login</button>
+      <button id="btnLogout">Logout</button>
+    </div>
+    <div id="adminSection" style="display:none; border-top:1px solid var(--border); padding-top:10px; gap:8px; flex-direction:column;">
+      <div class="muted"><b>Admin: Naya Player Account Banayein</b></div>
+      <div class="row">
+        <input id="newName" class="grow" placeholder="Player Full Name" />
+        <input id="newUser" class="grow" placeholder="Username" />
+        <input id="newPass" class="grow" placeholder="Password" />
+        <button id="btnCreateUser" class="blue">Create</button>
+      </div>
+      <div class="muted" id="accountsList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- Accounts & Match History (localStorage) ---
+  const USERS_KEY = 'smartdrs_users_v1';
+  const HIST_KEY = 'smartdrs_history_v1';
+  const SESSION_KEY = 'smartdrs_session_v1';
+
+  let users = JSON.parse(localStorage.getItem(USERS_KEY) || '[{"name":"Admin","user":"admin","pass":"1234","role":"admin"}]');
+  let history = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  let currentUser = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+
+  function saveAccounts() {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    localStorage.setItem(HIST_KEY, JSON.stringify(history));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+  }
+
+  function renderAuthUI() {
+    document.getElementById('userPill').textContent = currentUser ? `${currentUser.name} (${currentUser.role})` : 'Guest';
+    document.getElementById('histUserLabel').textContent = currentUser ? currentUser.name : 'All / Guest';
+    document.getElementById('adminSection').style.display = currentUser?.role === 'admin' ? 'flex' : 'none';
+    document.getElementById('accountsList').textContent = 'Accounts: ' + users.map(u => `${u.name} (@${u.user})`).join(', ');
+
+    const rows = currentUser && currentUser.role !== 'admin'
+      ? history.filter(h => h.user === currentUser.user)
+      : history;
+    document.getElementById('historyBody').innerHTML = rows.slice(-10).reverse().map(r =>
+      `<tr><td>${r.date}</td><td>${r.name}</td><td>${r.runs}</td><td>${r.outs}</td></tr>`
+    ).join('') || '<tr><td colspan="4" class="muted">Abhi koi saved match nahi hai.</td></tr>';
+  }
+  renderAuthUI();
+
+  document.getElementById('btnOpenAuth').onclick = () => document.getElementById('authModal').classList.add('open');
+  document.getElementById('btnCloseAuth').onclick = () => document.getElementById('authModal').classList.remove('open');
+  document.getElementById('btnLogin').onclick = () => {
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value.trim();
+    const found = users.find(x => x.user === u && x.pass === p);
+    if (!found) return alert('Galat username ya password!');
+    currentUser = found;
+    saveAccounts();
+    renderAuthUI();
+    document.getElementById('authModal').classList.remove('open');
+  };
+  document.getElementById('btnLogout').onclick = () => {
+    currentUser = null;
+    saveAccounts();
+    renderAuthUI();
+  };
+  document.getElementById('btnCreateUser').onclick = () => {
+    if (currentUser?.role !== 'admin') return;
+    const name = document.getElementById('newName').value.trim();
+    const user = document.getElementById('newUser').value.trim();
+    const pass = document.getElementById('newPass').value.trim();
+    if (!name || !user || !pass) return alert('Saari details bharein');
+    if (users.some(x => x.user === user)) return alert('Yeh username pehle se hai');
+    users.push({ name, user, pass, role: 'player' });
+    document.getElementById('newName').value = '';
+    document.getElementById('newUser').value = '';
+    document.getElementById('newPass').value = '';
+    saveAccounts();
+    renderAuthUI();
+  };
+
+  // --- Video, Canvas & State ---
+  const video = document.getElementById('video');
+  const remoteVideo = document.getElementById('remoteVideo');
+  const overlay = document.getElementById('overlay');
+  const octx = overlay.getContext('2d');
+  const replayCanvas = document.getElementById('replayCanvas');
+  const rctx = replayCanvas.getContext('2d');
+  const snickoCanvas = document.getElementById('snickoCanvas');
+  const sctx = snickoCanvas.getContext('2d');
+  const scrubber = document.getElementById('scrubber');
+
+  const workCanvas = document.createElement('canvas');
+  workCanvas.width = 160; workCanvas.height = 90;
+  const wctx = workCanvas.getContext('2d', { willReadFrequently: true });
+
+  let stream = null, micStream = null, facingMode = 'environment';
+  let prevFrame = null;
+  let zone = { x: 0.36, y: 0.25, w: 0.26, h: 0.48 };
+  let creaseX = 0.24;
+  let wicketLocked = false, creaseLocked = false;
+  let editTool = 'wicket';
+  let dragging = false, dragStart = null;
+  let lbwMode = false, sirenEnabled = true;
+  let lastHitTime = 0;
+
+  // Rolling 12s buffer
+  const MAX_FRAMES = 140, CAPTURE_MS = 85;
+  let lastCapture = 0, liveFrames = [], frozenFrames = [], isFrozen = false;
+  let replayIdx = 0, slowTimer = null, zoomLevel = 1;
+
+  // Audio
+  let micEnabled = false, audioCtx = null, analyser = null, micData = null;
+
+  // Score
+  const SCORE_KEY = 'smartdrs_clean_score_v1';
+  let score = JSON.parse(localStorage.getItem(SCORE_KEY) || '{"runs":0,"wkts":0,"balls":0,"log":[]}');
+
+  function renderScore() {
+    document.getElementById('scorePill').textContent = `${score.runs}/${score.wkts} (${Math.floor(score.balls / 6)}.${score.balls % 6} ov)`;
+    document.getElementById('timeline').innerHTML = score.log.slice(-12).map(i =>
+      `<div class="chip ${i === 'W' ? 'W' : i === '4' ? 'B4' : i === '6' ? 'B6' : ''}">${i}</div>`
+    ).join('');
+    localStorage.setItem(SCORE_KEY, JSON.stringify(score));
+  }
+  renderScore();
+
+  function addBall(runs, label) {
+    if (label === 'W') score.wkts += 1; else score.runs += runs;
+    score.balls += 1; score.log.push(label);
+    renderScore();
+    if (label === 'W') showVerdict('OUT!', 'Wicket logged', 'out');
+  }
+
+  document.getElementById('btn0').onclick = () => addBall(0, '0');
+  document.getElementById('btn1').onclick = () => addBall(1, '1');
+  document.getElementById('btn2').onclick = () => addBall(2, '2');
+  document.getElementById('btn4').onclick = () => addBall(4, '4');
+  document.getElementById('btn6').onclick = () => addBall(6, '6');
+  document.getElementById('btnOut').onclick = () => addBall(0, 'W');
+  document.getElementById('btnReset').onclick = () => { score = { runs: 0, wkts: 0, balls: 0, log: [] }; renderScore(); };
+  document.getElementById('btnSaveMatch').onclick = () => {
+    const who = currentUser || { name: 'Guest', user: 'guest' };
+    history.push({
+      date: new Date().toLocaleDateString('en-IN'),
+      name: who.name,
+      user: who.user,
+      runs: score.runs,
+      outs: score.wkts
+    });
+    saveAccounts();
+    renderAuthUI();
+    showVerdict('MATCH SAVED', `${who.name}: ${score.runs}/${score.wkts}`, 'review');
+  };
+
+  // --- Camera Start / Flip ---
+  async function startCam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Camera API blocked hai. Page ko HTTPS (GitHub Pages) ya localhost par kholein.');
+      return null;
+    }
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      document.getElementById('camPlaceholder').style.display = 'none';
+      document.getElementById('recDot').style.display = 'inline-block';
+      document.getElementById('btnCam').textContent = 'Cam ON';
+      document.getElementById('btnCam').classList.add('active');
+      return stream;
+    } catch (err) {
+      alert('Camera permission error: ' + err.message);
+      return null;
+    }
+  }
+  document.getElementById('btnCam').onclick = startCam;
+  document.getElementById('btnFlipCam').onclick = () => {
+    facingMode = facingMode === 'environment' ? 'user' : 'environment';
+    startCam();
+  };
+
+  // --- Mic Snicko (Noise-Filtered) ---
+  document.getElementById('btnMic').onclick = async (e) => {
+    if (micEnabled) {
+      micEnabled = false;
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      micStream = null; analyser = null;
+      e.target.textContent = 'Mic: OFF'; e.target.classList.remove('active');
+      return;
+    }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
+      });
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(micStream);
+      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 360;
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.65;
+      src.connect(hp).connect(analyser);
+      micData = new Uint8Array(analyser.frequencyBinCount);
+      micEnabled = true; e.target.textContent = 'Mic: ON'; e.target.classList.add('active');
+    } catch (err) { alert('Mic error: ' + err.message); }
+  };
+
+  // --- Independent Wicket & Crease Locks ---
+  function updateLockBadges() {
+    const wb = document.getElementById('wktBadge');
+    wb.textContent = wicketLocked ? 'Wicket: LOCKED' : 'Wicket: Unlocked';
+    wb.className = `badge ${wicketLocked ? 'ok' : ''}`;
+    const cb = document.getElementById('crsBadge');
+    cb.textContent = creaseLocked ? 'Crease: LOCKED' : 'Crease: Unlocked';
+    cb.className = `badge ${creaseLocked ? 'ok' : 'blue'}`;
+  }
+  document.getElementById('btnEditWkt').onclick = () => {
+    editTool = 'wicket';
+    document.getElementById('btnEditWkt').classList.add('active');
+    document.getElementById('btnEditCrs').classList.remove('active');
+  };
+  document.getElementById('btnEditCrs').onclick = () => {
+    editTool = 'crease';
+    document.getElementById('btnEditCrs').classList.add('active');
+    document.getElementById('btnEditWkt').classList.remove('active');
+  };
+  document.getElementById('btnLockWkt').onclick = (e) => {
+    wicketLocked = !wicketLocked;
+    e.target.textContent = wicketLocked ? 'Unlock Wicket' : 'Lock Wicket';
+    e.target.classList.toggle('active', wicketLocked);
+    updateLockBadges();
+  };
+  document.getElementById('btnLockCrs').onclick = (e) => {
+    creaseLocked = !creaseLocked;
+    e.target.textContent = creaseLocked ? 'Unlock Crease' : 'Lock Crease';
+    e.target.classList.toggle('active', creaseLocked);
+    updateLockBadges();
+  };
+  document.getElementById('btnLbwMode').onclick = (e) => {
+    lbwMode = !lbwMode;
+    e.target.textContent = lbwMode ? 'LBW: ON' : 'LBW: OFF';
+    e.target.classList.toggle('active', lbwMode);
+  };
+  document.getElementById('btnSiren').onclick = (e) => {
+    sirenEnabled = !sirenEnabled;
+    e.target.textContent = sirenEnabled ? 'Siren: ON' : 'Siren: OFF';
+    e.target.classList.toggle('active', sirenEnabled);
+  };
+
+  overlay.addEventListener('pointerdown', (e) => {
+    const r = overlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (editTool === 'crease') { if (!creaseLocked) { creaseX = x; dragging = true; } }
+    else { if (!wicketLocked) { dragStart = { x, y }; dragging = true; } }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const r = overlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (editTool === 'crease' && !creaseLocked) creaseX = x;
+    else if (editTool === 'wicket' && !wicketLocked) {
+      zone = { x: Math.min(dragStart.x, x), y: Math.min(dragStart.y, y), w: Math.max(0.06, Math.abs(x - dragStart.x)), h: Math.max(0.06, Math.abs(y - dragStart.y)) };
+    }
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  // --- Siren & Verdict ---
+  function playSiren() {
+    if (!sirenEnabled) return;
+    try {
+      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sawtooth';
+      const t = ctx.currentTime;
+      osc.frequency.setValueAtTime(520, t);
+      osc.frequency.linearRampToValueAtTime(980, t + 0.28);
+      osc.frequency.linearRampToValueAtTime(520, t + 0.56);
+      osc.frequency.linearRampToValueAtTime(980, t + 0.85);
+      g.gain.setValueAtTime(0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.96);
+    } catch {}
+  }
+
+  let peer = null, dataConns = [];
+  function showVerdict(title, sub = '', cls = '', fromRemote = false) {
+    const el = document.getElementById('verdictBox');
+    el.innerHTML = `${title}<small>${sub}</small>`;
+    el.className = `verdict ${cls}`;
+    el.style.display = 'block';
+    clearTimeout(showVerdict._t);
+    showVerdict._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+    if (cls === 'out') playSiren();
+    if (!fromRemote) dataConns.forEach(c => { if (c?.open) c.send({ type: 'verdict', title, sub, cls }); });
+  }
+
+  function setLbw(p, i, w, pc = '', ic = '', wc = '', label = '') {
+    document.getElementById('boxPitch').className = `lbw-box ${pc}`;
+    document.getElementById('boxImpact').className = `lbw-box ${ic}`;
+    document.getElementById('boxWicket').className = `lbw-box ${wc}`;
+    document.getElementById('valPitch').textContent = p;
+    document.getElementById('valImpact').textContent = i;
+    document.getElementById('valWicket').textContent = w;
+    if (label) document.getElementById('decisionLabel').textContent = label;
+  }
+
+  // --- Replay ---
+  function activeFrames() { return isFrozen ? frozenFrames : liveFrames; }
+  function drawReplay() {
+    const frames = activeFrames();
+    if (!frames.length) return;
+    replayIdx = Math.max(0, Math.min(frames.length - 1, replayIdx));
+    const f = frames[replayIdx];
+    replayCanvas.width = replayCanvas.clientWidth || 320;
+    replayCanvas.height = replayCanvas.clientHeight || 165;
+    const cw = replayCanvas.width, ch = replayCanvas.height;
+    const sx = Math.max(0, Math.min(f.canvas.width - f.canvas.width / zoomLevel, (zone.x + zone.w / 2 - 0.5 / zoomLevel) * f.canvas.width));
+    const sy = Math.max(0, Math.min(f.canvas.height - f.canvas.height / zoomLevel, (zone.y + zone.h / 2 - 0.5 / zoomLevel) * f.canvas.height));
+    const sw = f.canvas.width / zoomLevel, sh = f.canvas.height / zoomLevel;
+    rctx.drawImage(f.canvas, sx, sy, sw, sh, 0, 0, cw, ch);
+    const lx = ((creaseX * f.canvas.width - sx) / sw) * cw;
+    rctx.strokeStyle = '#38bdf8'; rctx.lineWidth = 2;
+    rctx.beginPath(); rctx.moveTo(lx, 0); rctx.lineTo(lx, ch); rctx.stroke();
+    rctx.fillStyle = f.hit ? 'rgba(255,71,87,0.9)' : 'rgba(7,11,18,0.8)';
+    rctx.fillRect(6, 6, f.hit ? 96 : 64, 20);
+    rctx.fillStyle = '#fff'; rctx.font = 'bold 11px system-ui';
+    rctx.fillText(f.hit ? 'HIT FRAME' : `${(replayIdx * CAPTURE_MS / 1000).toFixed(1)}s`, 12, 20);
+    scrubber.max = frames.length - 1; scrubber.value = replayIdx;
+  }
+  function stopSlow() { if (slowTimer) { clearInterval(slowTimer); slowTimer = null; } document.getElementById('btnPlaySlow').textContent = 'Play 0.3x'; }
+  document.getElementById('btnDrs').onclick = () => {
+    stopSlow();
+    if (!liveFrames.length) return showVerdict('START CAM FIRST', '', 'review');
+    frozenFrames = [...liveFrames]; isFrozen = true;
+    const hitPos = frozenFrames.map(f => f.hit).lastIndexOf(true);
+    replayIdx = hitPos >= 0 ? Math.max(0, hitPos - 6) : Math.max(0, frozenFrames.length - 36);
+    showVerdict('DRS APPEAL', 'Pre-appeal clip frozen', 'review'); drawReplay();
+  };
+  document.getElementById('btnLive').onclick = () => { stopSlow(); isFrozen = false; };
+  scrubber.oninput = () => { stopSlow(); replayIdx = Number(scrubber.value); drawReplay(); };
+  document.getElementById('btnPrev').onclick = () => { stopSlow(); replayIdx--; drawReplay(); };
+  document.getElementById('btnNext').onclick = () => { stopSlow(); replayIdx++; drawReplay(); };
+  document.getElementById('btnJumpHit').onclick = () => {
+    stopSlow();
+    const hitPos = activeFrames().map(f => f.hit).lastIndexOf(true);
+    if (hitPos >= 0) { replayIdx = hitPos; drawReplay(); } else showVerdict('NO HIT FOUND', '', 'review');
+  };
+  document.getElementById('btnZoom').onclick = (e) => { zoomLevel = zoomLevel === 1 ? 2 : zoomLevel === 2 ? 3 : 1; e.target.textContent = `Zoom: ${zoomLevel}x`; drawReplay(); };
+  document.getElementById('btnPlaySlow').onclick = (e) => {
+    if (slowTimer) return stopSlow();
+    const frames = activeFrames(); if (!frames.length) return;
+    e.target.textContent = 'Pause';
+    slowTimer = setInterval(() => { replayIdx = replayIdx >= frames.length - 1 ? 0 : replayIdx + 1; drawReplay(); }, 220);
+  };
+
+  // --- PeerJS 2nd Phone ---
+  async function loadPeer(id) {
+    if (!window.Peer) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+        s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      });
+    }
+    if (peer) { try { peer.destroy(); } catch {} }
+    peer = id ? new window.Peer(id) : new window.Peer();
+    peer.on('connection', c => wireConn(c));
+    peer.on('call', call => {
+      call.answer(stream || undefined);
+      call.on('stream', rs => { remoteVideo.srcObject = rs; });
+    });
+  }
+  function wireConn(c) {
+    dataConns.push(c);
+    c.on('open', () => { document.getElementById('peerState').textContent = 'Synced'; });
+    c.on('data', d => { if (d?.type === 'verdict') showVerdict(d.title, d.sub || '2nd Cam', d.cls || '', true); });
+  }
+  document.getElementById('btnHost').onclick = async () => {
+    const room = document.getElementById('roomInput').value.trim();
+    if (!room) return alert('Room ID likhein');
+    await loadPeer(room);
+    document.getElementById('peerState').textContent = `Host: ${room}`;
+  };
+  document.getElementById('btnJoin').onclick = async () => {
+    const room = document.getElementById('roomInput').value.trim();
+    if (!room) return alert('Room ID likhein');
+    await loadPeer();
+    peer.on('open', () => {
+      wireConn(peer.connect(room));
+      if (stream) {
+        const call = peer.call(room, stream);
+        call.on('stream', rs => { remoteVideo.srcObject = rs; });
+      }
+      document.getElementById('peerState').textContent = `Joined: ${room}`;
+    });
+  };
+
+  // --- Main Render & Motion Loop ---
+  function loop() {
+    overlay.width = overlay.clientWidth || 640;
+    overlay.height = overlay.clientHeight || 360;
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+
+    if (video.readyState >= 2) {
+      wctx.drawImage(video, 0, 0, workCanvas.width, workCanvas.height);
+      const frame = wctx.getImageData(0, 0, workCanvas.width, workCanvas.height);
+      let diffSum = 0, count = 0, hxSum = 0, hySum = 0, hPts = 0;
+      const zx0 = Math.floor(zone.x * workCanvas.width), zy0 = Math.floor(zone.y * workCanvas.height);
+      const zx1 = Math.min(workCanvas.width, Math.floor((zone.x + zone.w) * workCanvas.width));
+      const zy1 = Math.min(workCanvas.height, Math.floor((zone.y + zone.h) * workCanvas.height));
+
+      if (prevFrame) {
+        for (let y = zy0; y < zy1; y += 2) {
+          for (let x = zx0; x < zx1; x += 2) {
+            const i = (y * workCanvas.width + x) * 4;
+            const d = Math.abs(frame.data[i] - prevFrame.data[i]) + Math.abs(frame.data[i+1] - prevFrame.data[i+1]) + Math.abs(frame.data[i+2] - prevFrame.data[i+2]);
+            if (d > 85) { diffSum += d; hxSum += x; hySum += y; hPts++; }
+            count++;
           }
         }
-        prevFrame = frame;
-
-        const now = performance.now();
-        if (now - lastCapture >= CAPTURE_MS) {
-          lastCapture = now;
-          const snap = document.createElement('canvas');
-          snap.width = 480; snap.height = 270;
-          snap.getContext('2d').drawImage(video, 0, 0, snap.width, snap.height);
-          liveFrames.push({ canvas: snap, hit: isHitNow });
-          if (liveFrames.length > MAX_FRAMES) liveFrames.shift();
-          document.getElementById('bufStatus').textContent = `Buffer: ${(liveFrames.length * CAPTURE_MS / 1000).toFixed(1)}s`;
-          if (!isDrsFrozen) { replayIdx = liveFrames.length - 1; drawReplay(); }
+      }
+      const motion = count ? Math.min(100, diffSum / (count * 24)) : 0;
+      document.getElementById('motionBar').style.width = `${motion}%`;
+      let hitNow = false;
+      if (motion > Number(document.getElementById('sensSlider').value) && Date.now() - lastHitTime > 1400) {
+        lastHitTime = Date.now(); hitNow = true;
+        document.getElementById('hitText').textContent = 'HIT!';
+        setTimeout(() => { document.getElementById('hitText').textContent = 'Idle'; }, 900);
+        if (lbwMode) {
+          const hx = hPts ? (hxSum / hPts) / workCanvas.width : zone.x + zone.w / 2;
+          const inCenter = Math.abs(hx - (zone.x + zone.w / 2)) <= zone.w * 0.35;
+          if (inCenter) { setLbw('IN LINE', 'IN LINE', 'HITTING', 'red', 'red', 'red', 'LBW: OUT'); showVerdict('OUT (LBW)!', 'Hitting stumps line', 'out'); }
+          else { setLbw('IN LINE', 'IN LINE', "UMPIRE'S CALL", 'red', 'red', 'amber', "UMPIRE'S CALL"); showVerdict("UMPIRE'S CALL", 'Check replay', 'review'); }
+        } else {
+          setLbw('LINE SET', 'IMPACT', 'CHECK', '', 'amber', '', 'HIT DETECTED');
+          showVerdict('IMPACT / HIT', 'Check DRS replay', 'review');
         }
       }
+      prevFrame = frame;
 
-      // Draw Crease Line
-      const lx = creaseX * overlay.width;
-      octx.setLineDash([8, 6]);
-      octx.strokeStyle = '#38bdf8';
-      octx.lineWidth = 3;
-      octx.beginPath(); octx.moveTo(lx, 0); octx.lineTo(lx, overlay.height); octx.stroke();
-      octx.setLineDash([]);
-      octx.fillStyle = '#38bdf8';
-      octx.font = 'bold 12px system-ui';
-      octx.fillText('CREASE LINE', Math.max(6, lx - 36), overlay.height - 10);
-
-      // Draw Wicket Zone
-      const rx = zone.x * overlay.width, ry = zone.y * overlay.height;
-      const rw = zone.w * overlay.width, rh = zone.h * overlay.height;
-      octx.lineWidth = 3;
-      octx.strokeStyle = locked ? '#00e0a4' : '#ffb020';
-      octx.strokeRect(rx, ry, rw, rh);
-      octx.fillStyle = locked ? 'rgba(0, 224, 164, 0.12)' : 'rgba(255, 176, 32, 0.12)';
-      octx.fillRect(rx, ry, rw, rh);
-      octx.fillStyle = locked ? '#00e0a4' : '#ffb020';
-      octx.fillText('WICKET ZONE', rx + 6, Math.max(14, ry - 6));
-
-      // Noise-Gated Snicko
-      snickoCanvas.width = snickoCanvas.clientWidth || 300;
-      snickoCanvas.height = snickoCanvas.clientHeight || 74;
-      sctx.clearRect(0, 0, snickoCanvas.width, snickoCanvas.height);
-      sctx.strokeStyle = micEnabled ? '#00e0a4' : '#3a4a63';
-      sctx.lineWidth = 2;
-      sctx.beginPath();
-      const mid = snickoCanvas.height / 2;
-      if (micEnabled && analyser && micData) {
-        analyser.getByteTimeDomainData(micData);
-        for (let i = 0; i < micData.length; i++) {
-          const x = (i / (micData.length - 1)) * snickoCanvas.width;
-          let delta = (micData[i] - 128) / 128;
-          if (Math.abs(delta) < 0.08) delta = 0;
-          const y = mid + delta * mid * 1.4;
-          if (i === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y);
-        }
-      } else {
-        sctx.moveTo(0, mid); sctx.lineTo(snickoCanvas.width, mid);
+      const now = performance.now();
+      if (now - lastCapture >= CAPTURE_MS) {
+        lastCapture = now;
+        const snap = document.createElement('canvas'); snap.width = 480; snap.height = 270;
+        snap.getContext('2d').drawImage(video, 0, 0, snap.width, snap.height);
+        liveFrames.push({ canvas: snap, hit: hitNow });
+        if (liveFrames.length > MAX_FRAMES) liveFrames.shift();
+        document.getElementById('bufBadge').textContent = `Buffer: ${(liveFrames.length * CAPTURE_MS / 1000).toFixed(1)}s`;
+        if (!isFrozen) { replayIdx = liveFrames.length - 1; drawReplay(); }
       }
-      sctx.stroke();
-
-      requestAnimationFrame(loop);
     }
-    loop();
-  </script>
+
+    // Draw Crease Line
+    const lx = creaseX * overlay.width;
+    octx.setLineDash([8, 6]); octx.strokeStyle = creaseLocked ? '#00e0a4' : '#38bdf8'; octx.lineWidth = 3;
+    octx.beginPath(); octx.moveTo(lx, 0); octx.lineTo(lx, overlay.height); octx.stroke(); octx.setLineDash([]);
+    octx.fillStyle = creaseLocked ? '#00e0a4' : '#38bdf8'; octx.font = 'bold 11px system-ui';
+    octx.fillText(creaseLocked ? 'CREASE LOCKED' : 'CREASE LINE', Math.max(6, lx - 38), overlay.height - 10);
+
+    // Draw Wicket Zone
+    const rx = zone.x * overlay.width, ry = zone.y * overlay.height, rw = zone.w * overlay.width, rh = zone.h * overlay.height;
+    octx.lineWidth = 3; octx.strokeStyle = wicketLocked ? '#00e0a4' : '#ffb020';
+    octx.strokeRect(rx, ry, rw, rh);
+    octx.fillStyle = wicketLocked ? 'rgba(0,224,164,0.12)' : 'rgba(255,176,32,0.12)';
+    octx.fillRect(rx, ry, rw, rh);
+    octx.fillStyle = wicketLocked ? '#00e0a4' : '#ffb020';
+    octx.fillText(wicketLocked ? 'WICKET LOCKED' : 'WICKET ZONE', rx + 6, Math.max(14, ry - 6));
+
+    // Snicko
+    snickoCanvas.width = snickoCanvas.clientWidth || 300; snickoCanvas.height = snickoCanvas.clientHeight || 70;
+    sctx.clearRect(0, 0, snickoCanvas.width, snickoCanvas.height);
+    sctx.strokeStyle = micEnabled ? '#00e0a4' : '#334155'; sctx.lineWidth = 2; sctx.beginPath();
+    const mid = snickoCanvas.height / 2;
+    if (micEnabled && analyser && micData) {
+      analyser.getByteTimeDomainData(micData);
+      for (let i = 0; i < micData.length; i++) {
+        const x = (i / (micData.length - 1)) * snickoCanvas.width;
+        let d = (micData[i] - 128) / 128; if (Math.abs(d) < 0.08) d = 0;
+        if (i === 0) sctx.moveTo(x, mid + d * mid * 1.4); else sctx.lineTo(x, mid + d * mid * 1.4);
+      }
+    } else { sctx.moveTo(0, mid); sctx.lineTo(snickoCanvas.width, mid); }
+    sctx.stroke();
+
+    requestAnimationFrame(loop);
+  }
+  loop();
+</script>
+</body>
+</html>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SmartDRS Pro</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --card: #101724;
+      --card-2: #162033;
+      --border: #25344f;
+      --text: #f1f5ff;
+      --muted: #8fa3c0;
+      --accent: #00e0a4;
+      --danger: #ff4757;
+      --warn: #ffb020;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100dvh;
+    }
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding-bottom: 24px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(16, 23, 36, 0.96);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 54dvh;
+      background: #04060a;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+      touch-action: none;
+    }
+    video#video, canvas#overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .cam-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 13px;
+      gap: 8px;
+      z-index: 1;
+      text-align: center;
+      padding: 16px;
+    }
+    .hud {
+      position: absolute;
+      top: 8px; left: 8px; right: 8px;
+      z-index: 4;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .badge {
+      background: rgba(7, 11, 18, 0.85);
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge.ok { border-color: var(--accent); color: var(--accent); }
+    .badge.rec { border-color: var(--danger); color: #ff8b94; }
+    .badge.blue { border-color: var(--blue); color: #bae6fd; }
+    .verdict {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      background: rgba(7, 11, 18, 0.96);
+      border: 2px solid var(--accent);
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-size: 21px;
+      font-weight: 800;
+      display: none;
+      text-align: center;
+      min-width: 220px;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.7);
+    }
+    .verdict small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+    .verdict.out { border-color: var(--danger); color: var(--danger); }
+    .verdict.review { border-color: var(--warn); color: var(--warn); }
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 6px;
+      padding: 10px 12px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    button, input, select {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #041610; border-color: transparent; }
+    button.danger { background: var(--danger); color: #fff; border-color: transparent; }
+    button.warn { background: var(--warn); color: #1b1200; border-color: transparent; }
+    button.blue { background: var(--blue); color: #031520; border-color: transparent; }
+    button.active { outline: 2px solid var(--accent); background: #1e3345; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+      padding: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .card h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .grow { flex: 1; min-width: 120px; }
+    canvas.replay { width: 100%; height: 165px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); }
+    canvas.snicko { width: 100%; height: 70px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); }
+    video.remote { width: 100%; height: 150px; background: #05080e; border-radius: 8px; border: 1px solid var(--border); object-fit: cover; }
+    .meter { height: 8px; background: #05080e; border-radius: 999px; overflow: hidden; }
+    .meter > i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 70ms linear; }
+    input[type="range"] { padding: 0; width: 100%; accent-color: var(--accent); }
+    .lbw-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .lbw-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 6px;
+      text-align: center;
+      font-size: 10.5px;
+    }
+    .lbw-box b { display: block; font-size: 12px; margin-top: 2px; color: var(--accent); }
+    .lbw-box.red { border-color: var(--danger); }
+    .lbw-box.red b { color: var(--danger); }
+    .lbw-box.amber { border-color: var(--warn); }
+    .lbw-box.amber b { color: var(--warn); }
+    .timeline { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
+    .chip {
+      min-width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      background: var(--card-2); border: 1px solid var(--border);
+    }
+    .chip.W { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .chip.B4 { background: var(--blue); border-color: var(--blue); color: #031520; }
+    .chip.B6 { background: var(--accent); border-color: var(--accent); color: #041610; }
+    .muted { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    /* Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 5, 9, 0.86);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header>
+    <div class="brand"><span class="dot" id="recDot" style="display:none;"></span> SmartDRS Pro</div>
+    <div class="header-right">
+      <div class="pill" id="scorePill">0/0 (0.0 ov)</div>
+      <div class="pill" id="userPill">Guest</div>
+      <button id="btnOpenAuth">Login / Admin</button>
+    </div>
+  </header>
+
+  <div class="stage-wrap">
+    <div class="cam-placeholder" id="camPlaceholder">
+      <b>Camera Ready</b>
+      <span>Start Cam dabayein (HTTPS ya localhost par permission allow karein).</span>
+    </div>
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div class="hud">
+      <div class="badge" id="wktBadge">Wicket: Unlocked</div>
+      <div class="badge blue" id="crsBadge">Crease: Unlocked</div>
+      <div class="badge rec" id="bufBadge">Buffer: 0.0s</div>
+    </div>
+    <div class="verdict" id="verdictBox">OUT<small>Auto Decision</small></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="primary" id="btnCam">Start Cam</button>
+    <button id="btnFlipCam">Flip Cam</button>
+    <button id="btnEditWkt" class="active">Edit Wicket</button>
+    <button id="btnLockWkt">Lock Wicket</button>
+    <button id="btnEditCrs">Edit Crease</button>
+    <button id="btnLockCrs">Lock Crease</button>
+    <button id="btnLbwMode">LBW: OFF</button>
+    <button id="btnMic">Mic: OFF</button>
+    <button id="btnSiren" class="active">Siren: ON</button>
+    <button class="danger" id="btnDrs">DRS Appeal</button>
+  </div>
+
+  <div class="grid">
+    <!-- Replay & Decision Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>TV Umpire Replay (12s)</h3>
+        <span class="muted" id="decisionLabel">Waiting...</span>
+      </div>
+      <div class="lbw-grid">
+        <div class="lbw-box" id="boxPitch">PITCHING<b id="valPitch">-</b></div>
+        <div class="lbw-box" id="boxImpact">IMPACT<b id="valImpact">-</b></div>
+        <div class="lbw-box" id="boxWicket">WICKETS<b id="valWicket">-</b></div>
+      </div>
+      <canvas class="replay" id="replayCanvas"></canvas>
+      <input type="range" id="scrubber" min="0" max="0" value="0" />
+      <div class="row">
+        <button id="btnPlaySlow">Play 0.3x</button>
+        <button id="btnPrev">-1F</button>
+        <button id="btnNext">+1F</button>
+        <button id="btnJumpHit" class="warn">Jump Hit</button>
+        <button id="btnZoom">Zoom: 1x</button>
+        <button id="btnLive">Live</button>
+      </div>
+    </div>
+
+    <!-- Scorecard & Snicko Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Snicko &amp; Live Scorecard</h3>
+        <span class="muted" id="hitText">Idle</span>
+      </div>
+      <div class="meter"><i id="motionBar"></i></div>
+      <canvas class="snicko" id="snickoCanvas"></canvas>
+      <div class="row">
+        <span class="muted">Sensitivity</span>
+        <input type="range" id="sensSlider" min="15" max="70" value="30" class="grow" />
+      </div>
+      <div class="row">
+        <button id="btn0">0</button>
+        <button id="btn1">+1</button>
+        <button id="btn2">+2</button>
+        <button id="btn4">+4</button>
+        <button id="btn6">+6</button>
+        <button id="btnOut" class="danger">OUT</button>
+        <button id="btnSaveMatch" class="primary">Save Match</button>
+        <button id="btnReset">Reset</button>
+      </div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+
+    <!-- 2nd Phone Sync Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>2nd Phone Live Cam Sync</h3>
+        <span class="muted" id="peerState">Offline</span>
+      </div>
+      <video class="remote" id="remoteVideo" playsinline autoplay></video>
+      <div class="row">
+        <input id="roomInput" class="grow" placeholder="Room ID (e.g. match-101)" />
+        <button id="btnHost" class="blue">Host</button>
+        <button id="btnJoin">Join</button>
+      </div>
+      <div class="muted">Dono phone mein same Room ID daalein. OUT / NOT OUT verdict aur siren dono phone par sync honge.</div>
+    </div>
+
+    <!-- Player Match History Summary Card -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Saved Match History</h3>
+        <span class="muted" id="histUserLabel">Login karke dekhein</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Date</th><th>Player</th><th>Runs</th><th>Outs</th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Auth / Admin Modal -->
+<div class="modal-bg" id="authModal">
+  <div class="modal">
+    <div class="card-head">
+      <h3>Account Login &amp; Admin Panel</h3>
+      <button id="btnCloseAuth">Close</button>
+    </div>
+    <div class="muted">Default Admin: <b>admin</b> / <b>1234</b></div>
+    <div class="row">
+      <input id="loginUser" class="grow" placeholder="Username" />
+      <input id="loginPass" type="password" class="grow" placeholder="Password" />
+      <button id="btnLogin" class="primary">Login</button>
+      <button id="btnLogout">Logout</button>
+    </div>
+    <div id="adminSection" style="display:none; border-top:1px solid var(--border); padding-top:10px; gap:8px; flex-direction:column;">
+      <div class="muted"><b>Admin: Naya Player Account Banayein</b></div>
+      <div class="row">
+        <input id="newName" class="grow" placeholder="Player Full Name" />
+        <input id="newUser" class="grow" placeholder="Username" />
+        <input id="newPass" class="grow" placeholder="Password" />
+        <button id="btnCreateUser" class="blue">Create</button>
+      </div>
+      <div class="muted" id="accountsList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- Accounts & Match History (localStorage) ---
+  const USERS_KEY = 'smartdrs_users_v1';
+  const HIST_KEY = 'smartdrs_history_v1';
+  const SESSION_KEY = 'smartdrs_session_v1';
+
+  let users = JSON.parse(localStorage.getItem(USERS_KEY) || '[{"name":"Admin","user":"admin","pass":"1234","role":"admin"}]');
+  let history = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  let currentUser = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+
+  function saveAccounts() {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    localStorage.setItem(HIST_KEY, JSON.stringify(history));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+  }
+
+  function renderAuthUI() {
+    document.getElementById('userPill').textContent = currentUser ? `${currentUser.name} (${currentUser.role})` : 'Guest';
+    document.getElementById('histUserLabel').textContent = currentUser ? currentUser.name : 'All / Guest';
+    document.getElementById('adminSection').style.display = currentUser?.role === 'admin' ? 'flex' : 'none';
+    document.getElementById('accountsList').textContent = 'Accounts: ' + users.map(u => `${u.name} (@${u.user})`).join(', ');
+
+    const rows = currentUser && currentUser.role !== 'admin'
+      ? history.filter(h => h.user === currentUser.user)
+      : history;
+    document.getElementById('historyBody').innerHTML = rows.slice(-10).reverse().map(r =>
+      `<tr><td>${r.date}</td><td>${r.name}</td><td>${r.runs}</td><td>${r.outs}</td></tr>`
+    ).join('') || '<tr><td colspan="4" class="muted">Abhi koi saved match nahi hai.</td></tr>';
+  }
+  renderAuthUI();
+
+  document.getElementById('btnOpenAuth').onclick = () => document.getElementById('authModal').classList.add('open');
+  document.getElementById('btnCloseAuth').onclick = () => document.getElementById('authModal').classList.remove('open');
+  document.getElementById('btnLogin').onclick = () => {
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value.trim();
+    const found = users.find(x => x.user === u && x.pass === p);
+    if (!found) return alert('Galat username ya password!');
+    currentUser = found;
+    saveAccounts();
+    renderAuthUI();
+    document.getElementById('authModal').classList.remove('open');
+  };
+  document.getElementById('btnLogout').onclick = () => {
+    currentUser = null;
+    saveAccounts();
+    renderAuthUI();
+  };
+  document.getElementById('btnCreateUser').onclick = () => {
+    if (currentUser?.role !== 'admin') return;
+    const name = document.getElementById('newName').value.trim();
+    const user = document.getElementById('newUser').value.trim();
+    const pass = document.getElementById('newPass').value.trim();
+    if (!name || !user || !pass) return alert('Saari details bharein');
+    if (users.some(x => x.user === user)) return alert('Yeh username pehle se hai');
+    users.push({ name, user, pass, role: 'player' });
+    document.getElementById('newName').value = '';
+    document.getElementById('newUser').value = '';
+    document.getElementById('newPass').value = '';
+    saveAccounts();
+    renderAuthUI();
+  };
+
+  // --- Video, Canvas & State ---
+  const video = document.getElementById('video');
+  const remoteVideo = document.getElementById('remoteVideo');
+  const overlay = document.getElementById('overlay');
+  const octx = overlay.getContext('2d');
+  const replayCanvas = document.getElementById('replayCanvas');
+  const rctx = replayCanvas.getContext('2d');
+  const snickoCanvas = document.getElementById('snickoCanvas');
+  const sctx = snickoCanvas.getContext('2d');
+  const scrubber = document.getElementById('scrubber');
+
+  const workCanvas = document.createElement('canvas');
+  workCanvas.width = 160; workCanvas.height = 90;
+  const wctx = workCanvas.getContext('2d', { willReadFrequently: true });
+
+  let stream = null, micStream = null, facingMode = 'environment';
+  let prevFrame = null;
+  let zone = { x: 0.36, y: 0.25, w: 0.26, h: 0.48 };
+  let creaseX = 0.24;
+  let wicketLocked = false, creaseLocked = false;
+  let editTool = 'wicket';
+  let dragging = false, dragStart = null;
+  let lbwMode = false, sirenEnabled = true;
+  let lastHitTime = 0;
+
+  // Rolling 12s buffer
+  const MAX_FRAMES = 140, CAPTURE_MS = 85;
+  let lastCapture = 0, liveFrames = [], frozenFrames = [], isFrozen = false;
+  let replayIdx = 0, slowTimer = null, zoomLevel = 1;
+
+  // Audio
+  let micEnabled = false, audioCtx = null, analyser = null, micData = null;
+
+  // Score
+  const SCORE_KEY = 'smartdrs_clean_score_v1';
+  let score = JSON.parse(localStorage.getItem(SCORE_KEY) || '{"runs":0,"wkts":0,"balls":0,"log":[]}');
+
+  function renderScore() {
+    document.getElementById('scorePill').textContent = `${score.runs}/${score.wkts} (${Math.floor(score.balls / 6)}.${score.balls % 6} ov)`;
+    document.getElementById('timeline').innerHTML = score.log.slice(-12).map(i =>
+      `<div class="chip ${i === 'W' ? 'W' : i === '4' ? 'B4' : i === '6' ? 'B6' : ''}">${i}</div>`
+    ).join('');
+    localStorage.setItem(SCORE_KEY, JSON.stringify(score));
+  }
+  renderScore();
+
+  function addBall(runs, label) {
+    if (label === 'W') score.wkts += 1; else score.runs += runs;
+    score.balls += 1; score.log.push(label);
+    renderScore();
+    if (label === 'W') showVerdict('OUT!', 'Wicket logged', 'out');
+  }
+
+  document.getElementById('btn0').onclick = () => addBall(0, '0');
+  document.getElementById('btn1').onclick = () => addBall(1, '1');
+  document.getElementById('btn2').onclick = () => addBall(2, '2');
+  document.getElementById('btn4').onclick = () => addBall(4, '4');
+  document.getElementById('btn6').onclick = () => addBall(6, '6');
+  document.getElementById('btnOut').onclick = () => addBall(0, 'W');
+  document.getElementById('btnReset').onclick = () => { score = { runs: 0, wkts: 0, balls: 0, log: [] }; renderScore(); };
+  document.getElementById('btnSaveMatch').onclick = () => {
+    const who = currentUser || { name: 'Guest', user: 'guest' };
+    history.push({
+      date: new Date().toLocaleDateString('en-IN'),
+      name: who.name,
+      user: who.user,
+      runs: score.runs,
+      outs: score.wkts
+    });
+    saveAccounts();
+    renderAuthUI();
+    showVerdict('MATCH SAVED', `${who.name}: ${score.runs}/${score.wkts}`, 'review');
+  };
+
+  // --- Camera Start / Flip ---
+  async function startCam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Camera API blocked hai. Page ko HTTPS (GitHub Pages) ya localhost par kholein.');
+      return null;
+    }
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      document.getElementById('camPlaceholder').style.display = 'none';
+      document.getElementById('recDot').style.display = 'inline-block';
+      document.getElementById('btnCam').textContent = 'Cam ON';
+      document.getElementById('btnCam').classList.add('active');
+      return stream;
+    } catch (err) {
+      alert('Camera permission error: ' + err.message);
+      return null;
+    }
+  }
+  document.getElementById('btnCam').onclick = startCam;
+  document.getElementById('btnFlipCam').onclick = () => {
+    facingMode = facingMode === 'environment' ? 'user' : 'environment';
+    startCam();
+  };
+
+  // --- Mic Snicko (Noise-Filtered) ---
+  document.getElementById('btnMic').onclick = async (e) => {
+    if (micEnabled) {
+      micEnabled = false;
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      micStream = null; analyser = null;
+      e.target.textContent = 'Mic: OFF'; e.target.classList.remove('active');
+      return;
+    }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
+      });
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(micStream);
+      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 360;
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.65;
+      src.connect(hp).connect(analyser);
+      micData = new Uint8Array(analyser.frequencyBinCount);
+      micEnabled = true; e.target.textContent = 'Mic: ON'; e.target.classList.add('active');
+    } catch (err) { alert('Mic error: ' + err.message); }
+  };
+
+  // --- Independent Wicket & Crease Locks ---
+  function updateLockBadges() {
+    const wb = document.getElementById('wktBadge');
+    wb.textContent = wicketLocked ? 'Wicket: LOCKED' : 'Wicket: Unlocked';
+    wb.className = `badge ${wicketLocked ? 'ok' : ''}`;
+    const cb = document.getElementById('crsBadge');
+    cb.textContent = creaseLocked ? 'Crease: LOCKED' : 'Crease: Unlocked';
+    cb.className = `badge ${creaseLocked ? 'ok' : 'blue'}`;
+  }
+  document.getElementById('btnEditWkt').onclick = () => {
+    editTool = 'wicket';
+    document.getElementById('btnEditWkt').classList.add('active');
+    document.getElementById('btnEditCrs').classList.remove('active');
+  };
+  document.getElementById('btnEditCrs').onclick = () => {
+    editTool = 'crease';
+    document.getElementById('btnEditCrs').classList.add('active');
+    document.getElementById('btnEditWkt').classList.remove('active');
+  };
+  document.getElementById('btnLockWkt').onclick = (e) => {
+    wicketLocked = !wicketLocked;
+    e.target.textContent = wicketLocked ? 'Unlock Wicket' : 'Lock Wicket';
+    e.target.classList.toggle('active', wicketLocked);
+    updateLockBadges();
+  };
+  document.getElementById('btnLockCrs').onclick = (e) => {
+    creaseLocked = !creaseLocked;
+    e.target.textContent = creaseLocked ? 'Unlock Crease' : 'Lock Crease';
+    e.target.classList.toggle('active', creaseLocked);
+    updateLockBadges();
+  };
+  document.getElementById('btnLbwMode').onclick = (e) => {
+    lbwMode = !lbwMode;
+    e.target.textContent = lbwMode ? 'LBW: ON' : 'LBW: OFF';
+    e.target.classList.toggle('active', lbwMode);
+  };
+  document.getElementById('btnSiren').onclick = (e) => {
+    sirenEnabled = !sirenEnabled;
+    e.target.textContent = sirenEnabled ? 'Siren: ON' : 'Siren: OFF';
+    e.target.classList.toggle('active', sirenEnabled);
+  };
+
+  overlay.addEventListener('pointerdown', (e) => {
+    const r = overlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (editTool === 'crease') { if (!creaseLocked) { creaseX = x; dragging = true; } }
+    else { if (!wicketLocked) { dragStart = { x, y }; dragging = true; } }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const r = overlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (editTool === 'crease' && !creaseLocked) creaseX = x;
+    else if (editTool === 'wicket' && !wicketLocked) {
+      zone = { x: Math.min(dragStart.x, x), y: Math.min(dragStart.y, y), w: Math.max(0.06, Math.abs(x - dragStart.x)), h: Math.max(0.06, Math.abs(y - dragStart.y)) };
+    }
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  // --- Siren & Verdict ---
+  function playSiren() {
+    if (!sirenEnabled) return;
+    try {
+      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sawtooth';
+      const t = ctx.currentTime;
+      osc.frequency.setValueAtTime(520, t);
+      osc.frequency.linearRampToValueAtTime(980, t + 0.28);
+      osc.frequency.linearRampToValueAtTime(520, t + 0.56);
+      osc.frequency.linearRampToValueAtTime(980, t + 0.85);
+      g.gain.setValueAtTime(0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.96);
+    } catch {}
+  }
+
+  let peer = null, dataConns = [];
+  function showVerdict(title, sub = '', cls = '', fromRemote = false) {
+    const el = document.getElementById('verdictBox');
+    el.innerHTML = `${title}<small>${sub}</small>`;
+    el.className = `verdict ${cls}`;
+    el.style.display = 'block';
+    clearTimeout(showVerdict._t);
+    showVerdict._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+    if (cls === 'out') playSiren();
+    if (!fromRemote) dataConns.forEach(c => { if (c?.open) c.send({ type: 'verdict', title, sub, cls }); });
+  }
+
+  function setLbw(p, i, w, pc = '', ic = '', wc = '', label = '') {
+    document.getElementById('boxPitch').className = `lbw-box ${pc}`;
+    document.getElementById('boxImpact').className = `lbw-box ${ic}`;
+    document.getElementById('boxWicket').className = `lbw-box ${wc}`;
+    document.getElementById('valPitch').textContent = p;
+    document.getElementById('valImpact').textContent = i;
+    document.getElementById('valWicket').textContent = w;
+    if (label) document.getElementById('decisionLabel').textContent = label;
+  }
+
+  // --- Replay ---
+  function activeFrames() { return isFrozen ? frozenFrames : liveFrames; }
+  function drawReplay() {
+    const frames = activeFrames();
+    if (!frames.length) return;
+    replayIdx = Math.max(0, Math.min(frames.length - 1, replayIdx));
+    const f = frames[replayIdx];
+    replayCanvas.width = replayCanvas.clientWidth || 320;
+    replayCanvas.height = replayCanvas.clientHeight || 165;
+    const cw = replayCanvas.width, ch = replayCanvas.height;
+    const sx = Math.max(0, Math.min(f.canvas.width - f.canvas.width / zoomLevel, (zone.x + zone.w / 2 - 0.5 / zoomLevel) * f.canvas.width));
+    const sy = Math.max(0, Math.min(f.canvas.height - f.canvas.height / zoomLevel, (zone.y + zone.h / 2 - 0.5 / zoomLevel) * f.canvas.height));
+    const sw = f.canvas.width / zoomLevel, sh = f.canvas.height / zoomLevel;
+    rctx.drawImage(f.canvas, sx, sy, sw, sh, 0, 0, cw, ch);
+    const lx = ((creaseX * f.canvas.width - sx) / sw) * cw;
+    rctx.strokeStyle = '#38bdf8'; rctx.lineWidth = 2;
+    rctx.beginPath(); rctx.moveTo(lx, 0); rctx.lineTo(lx, ch); rctx.stroke();
+    rctx.fillStyle = f.hit ? 'rgba(255,71,87,0.9)' : 'rgba(7,11,18,0.8)';
+    rctx.fillRect(6, 6, f.hit ? 96 : 64, 20);
+    rctx.fillStyle = '#fff'; rctx.font = 'bold 11px system-ui';
+    rctx.fillText(f.hit ? 'HIT FRAME' : `${(replayIdx * CAPTURE_MS / 1000).toFixed(1)}s`, 12, 20);
+    scrubber.max = frames.length - 1; scrubber.value = replayIdx;
+  }
+  function stopSlow() { if (slowTimer) { clearInterval(slowTimer); slowTimer = null; } document.getElementById('btnPlaySlow').textContent = 'Play 0.3x'; }
+  document.getElementById('btnDrs').onclick = () => {
+    stopSlow();
+    if (!liveFrames.length) return showVerdict('START CAM FIRST', '', 'review');
+    frozenFrames = [...liveFrames]; isFrozen = true;
+    const hitPos = frozenFrames.map(f => f.hit).lastIndexOf(true);
+    replayIdx = hitPos >= 0 ? Math.max(0, hitPos - 6) : Math.max(0, frozenFrames.length - 36);
+    showVerdict('DRS APPEAL', 'Pre-appeal clip frozen', 'review'); drawReplay();
+  };
+  document.getElementById('btnLive').onclick = () => { stopSlow(); isFrozen = false; };
+  scrubber.oninput = () => { stopSlow(); replayIdx = Number(scrubber.value); drawReplay(); };
+  document.getElementById('btnPrev').onclick = () => { stopSlow(); replayIdx--; drawReplay(); };
+  document.getElementById('btnNext').onclick = () => { stopSlow(); replayIdx++; drawReplay(); };
+  document.getElementById('btnJumpHit').onclick = () => {
+    stopSlow();
+    const hitPos = activeFrames().map(f => f.hit).lastIndexOf(true);
+    if (hitPos >= 0) { replayIdx = hitPos; drawReplay(); } else showVerdict('NO HIT FOUND', '', 'review');
+  };
+  document.getElementById('btnZoom').onclick = (e) => { zoomLevel = zoomLevel === 1 ? 2 : zoomLevel === 2 ? 3 : 1; e.target.textContent = `Zoom: ${zoomLevel}x`; drawReplay(); };
+  document.getElementById('btnPlaySlow').onclick = (e) => {
+    if (slowTimer) return stopSlow();
+    const frames = activeFrames(); if (!frames.length) return;
+    e.target.textContent = 'Pause';
+    slowTimer = setInterval(() => { replayIdx = replayIdx >= frames.length - 1 ? 0 : replayIdx + 1; drawReplay(); }, 220);
+  };
+
+  // --- PeerJS 2nd Phone ---
+  async function loadPeer(id) {
+    if (!window.Peer) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+        s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      });
+    }
+    if (peer) { try { peer.destroy(); } catch {} }
+    peer = id ? new window.Peer(id) : new window.Peer();
+    peer.on('connection', c => wireConn(c));
+    peer.on('call', call => {
+      call.answer(stream || undefined);
+      call.on('stream', rs => { remoteVideo.srcObject = rs; });
+    });
+  }
+  function wireConn(c) {
+    dataConns.push(c);
+    c.on('open', () => { document.getElementById('peerState').textContent = 'Synced'; });
+    c.on('data', d => { if (d?.type === 'verdict') showVerdict(d.title, d.sub || '2nd Cam', d.cls || '', true); });
+  }
+  document.getElementById('btnHost').onclick = async () => {
+    const room = document.getElementById('roomInput').value.trim();
+    if (!room) return alert('Room ID likhein');
+    await loadPeer(room);
+    document.getElementById('peerState').textContent = `Host: ${room}`;
+  };
+  document.getElementById('btnJoin').onclick = async () => {
+    const room = document.getElementById('roomInput').value.trim();
+    if (!room) return alert('Room ID likhein');
+    await loadPeer();
+    peer.on('open', () => {
+      wireConn(peer.connect(room));
+      if (stream) {
+        const call = peer.call(room, stream);
+        call.on('stream', rs => { remoteVideo.srcObject = rs; });
+      }
+      document.getElementById('peerState').textContent = `Joined: ${room}`;
+    });
+  };
+
+  // --- Main Render & Motion Loop ---
+  function loop() {
+    overlay.width = overlay.clientWidth || 640;
+    overlay.height = overlay.clientHeight || 360;
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+
+    if (video.readyState >= 2) {
+      wctx.drawImage(video, 0, 0, workCanvas.width, workCanvas.height);
+      const frame = wctx.getImageData(0, 0, workCanvas.width, workCanvas.height);
+      let diffSum = 0, count = 0, hxSum = 0, hySum = 0, hPts = 0;
+      const zx0 = Math.floor(zone.x * workCanvas.width), zy0 = Math.floor(zone.y * workCanvas.height);
+      const zx1 = Math.min(workCanvas.width, Math.floor((zone.x + zone.w) * workCanvas.width));
+      const zy1 = Math.min(workCanvas.height, Math.floor((zone.y + zone.h) * workCanvas.height));
+
+      if (prevFrame) {
+        for (let y = zy0; y < zy1; y += 2) {
+          for (let x = zx0; x < zx1; x += 2) {
+            const i = (y * workCanvas.width + x) * 4;
+            const d = Math.abs(frame.data[i] - prevFrame.data[i]) + Math.abs(frame.data[i+1] - prevFrame.data[i+1]) + Math.abs(frame.data[i+2] - prevFrame.data[i+2]);
+            if (d > 85) { diffSum += d; hxSum += x; hySum += y; hPts++; }
+            count++;
+          }
+        }
+      }
+      const motion = count ? Math.min(100, diffSum / (count * 24)) : 0;
+      document.getElementById('motionBar').style.width = `${motion}%`;
+      let hitNow = false;
+      if (motion > Number(document.getElementById('sensSlider').value) && Date.now() - lastHitTime > 1400) {
+        lastHitTime = Date.now(); hitNow = true;
+        document.getElementById('hitText').textContent = 'HIT!';
+        setTimeout(() => { document.getElementById('hitText').textContent = 'Idle'; }, 900);
+        if (lbwMode) {
+          const hx = hPts ? (hxSum / hPts) / workCanvas.width : zone.x + zone.w / 2;
+          const inCenter = Math.abs(hx - (zone.x + zone.w / 2)) <= zone.w * 0.35;
+          if (inCenter) { setLbw('IN LINE', 'IN LINE', 'HITTING', 'red', 'red', 'red', 'LBW: OUT'); showVerdict('OUT (LBW)!', 'Hitting stumps line', 'out'); }
+          else { setLbw('IN LINE', 'IN LINE', "UMPIRE'S CALL", 'red', 'red', 'amber', "UMPIRE'S CALL"); showVerdict("UMPIRE'S CALL", 'Check replay', 'review'); }
+        } else {
+          setLbw('LINE SET', 'IMPACT', 'CHECK', '', 'amber', '', 'HIT DETECTED');
+          showVerdict('IMPACT / HIT', 'Check DRS replay', 'review');
+        }
+      }
+      prevFrame = frame;
+
+      const now = performance.now();
+      if (now - lastCapture >= CAPTURE_MS) {
+        lastCapture = now;
+        const snap = document.createElement('canvas'); snap.width = 480; snap.height = 270;
+        snap.getContext('2d').drawImage(video, 0, 0, snap.width, snap.height);
+        liveFrames.push({ canvas: snap, hit: hitNow });
+        if (liveFrames.length > MAX_FRAMES) liveFrames.shift();
+        document.getElementById('bufBadge').textContent = `Buffer: ${(liveFrames.length * CAPTURE_MS / 1000).toFixed(1)}s`;
+        if (!isFrozen) { replayIdx = liveFrames.length - 1; drawReplay(); }
+      }
+    }
+
+    // Draw Crease Line
+    const lx = creaseX * overlay.width;
+    octx.setLineDash([8, 6]); octx.strokeStyle = creaseLocked ? '#00e0a4' : '#38bdf8'; octx.lineWidth = 3;
+    octx.beginPath(); octx.moveTo(lx, 0); octx.lineTo(lx, overlay.height); octx.stroke(); octx.setLineDash([]);
+    octx.fillStyle = creaseLocked ? '#00e0a4' : '#38bdf8'; octx.font = 'bold 11px system-ui';
+    octx.fillText(creaseLocked ? 'CREASE LOCKED' : 'CREASE LINE', Math.max(6, lx - 38), overlay.height - 10);
+
+    // Draw Wicket Zone
+    const rx = zone.x * overlay.width, ry = zone.y * overlay.height, rw = zone.w * overlay.width, rh = zone.h * overlay.height;
+    octx.lineWidth = 3; octx.strokeStyle = wicketLocked ? '#00e0a4' : '#ffb020';
+    octx.strokeRect(rx, ry, rw, rh);
+    octx.fillStyle = wicketLocked ? 'rgba(0,224,164,0.12)' : 'rgba(255,176,32,0.12)';
+    octx.fillRect(rx, ry, rw, rh);
+    octx.fillStyle = wicketLocked ? '#00e0a4' : '#ffb020';
+    octx.fillText(wicketLocked ? 'WICKET LOCKED' : 'WICKET ZONE', rx + 6, Math.max(14, ry - 6));
+
+    // Snicko
+    snickoCanvas.width = snickoCanvas.clientWidth || 300; snickoCanvas.height = snickoCanvas.clientHeight || 70;
+    sctx.clearRect(0, 0, snickoCanvas.width, snickoCanvas.height);
+    sctx.strokeStyle = micEnabled ? '#00e0a4' : '#334155'; sctx.lineWidth = 2; sctx.beginPath();
+    const mid = snickoCanvas.height / 2;
+    if (micEnabled && analyser && micData) {
+      analyser.getByteTimeDomainData(micData);
+      for (let i = 0; i < micData.length; i++) {
+        const x = (i / (micData.length - 1)) * snickoCanvas.width;
+        let d = (micData[i] - 128) / 128; if (Math.abs(d) < 0.08) d = 0;
+        if (i === 0) sctx.moveTo(x, mid + d * mid * 1.4); else sctx.lineTo(x, mid + d * mid * 1.4);
+      }
+    } else { sctx.moveTo(0, mid); sctx.lineTo(snickoCanvas.width, mid); }
+    sctx.stroke();
+
+    requestAnimationFrame(loop);
+  }
+  loop();
+</script>
 </body>
 </html>
